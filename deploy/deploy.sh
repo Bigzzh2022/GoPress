@@ -12,7 +12,7 @@
 #   ADMIN_EMAIL=...             管理员邮箱
 #   SEED_DEMO=false             是否写入演示文章
 #   SKIP_DOCKER_INSTALL=1       禁止自动安装 Docker
-#   USE_PREBUILT=1              改为拉取 GHCR 预构建镜像（需先 docker login）
+#   USE_PREBUILT=0              改为从源码本地构建（默认拉取 GHCR 预构建镜像）
 set -Eeuo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/Bigzzh2022/GoPress.git}"
@@ -22,7 +22,7 @@ PUBLIC_PORT="${PUBLIC_PORT:-3000}"
 ADMIN_EMAIL="${ADMIN_EMAIL:-}"
 SEED_DEMO="${SEED_DEMO:-false}"
 SKIP_DOCKER_INSTALL="${SKIP_DOCKER_INSTALL:-0}"
-USE_PREBUILT="${USE_PREBUILT:-0}"
+USE_PREBUILT="${USE_PREBUILT:-1}"
 
 log() { printf '\n[%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 die() { printf '\n部署失败：%s\n' "$*" >&2; exit 1; }
@@ -168,11 +168,15 @@ fi
 cd "$APP_DIR"
 COMPOSE=(docker compose --env-file "$ENV_FILE")
 if [[ "$USE_PREBUILT" == "1" ]]; then
-  log "拉取预构建镜像"
-  "${COMPOSE[@]}" pull
-  "${COMPOSE[@]}" up -d --remove-orphans
+  log "拉取 GHCR 预构建镜像"
+  if "${COMPOSE[@]}" pull; then
+    "${COMPOSE[@]}" up -d --remove-orphans
+  else
+    log "镜像拉取失败，回退到本地构建（私有包需先 docker login ghcr.io）"
+    "${COMPOSE[@]}" up -d --build --remove-orphans
+  fi
 else
-  log "构建并启动容器（首次构建需要几分钟）"
+  log "从源码构建并启动容器（首次构建需要几分钟）"
   "${COMPOSE[@]}" up -d --build --remove-orphans
 fi
 
@@ -216,7 +220,7 @@ cat <<EOF
    cd ${APP_DIR}
    docker compose ps
    docker compose logs -f api
-   docker compose up -d --build    # 更新后重建
+   docker compose pull && docker compose up -d   # 更新到最新镜像
 
  如果浏览器无法访问，请在云厂商安全组放行 TCP ${PUBLIC_PORT}。
  管理员密码只在首次初始化时生效，登录后请立即修改。
