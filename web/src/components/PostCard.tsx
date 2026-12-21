@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import dayjs from 'dayjs';
 import type { PostSummary } from '../types';
 import { CoverArt } from './CoverArt';
-import { readingTime } from '../utils/markdown';
+import { postReadingMinutes } from '../utils/firefly';
 
 export function PostCard({ post, featured = false }: { post: PostSummary; featured?: boolean }) {
   const date = post.published_at || post.created_at;

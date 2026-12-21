@@ -5,7 +5,9 @@ import { blogApi } from '../../api/blog';
 import { getErrorMessage } from '../../api/client';
 import { useDocumentTitle } from '../../app/hooks';
 import { FfIcon } from '../../components/firefly/Icon';
-import { FfError, FfLoading } from '../../components/firefly/States';
+import { FfPagination } from '../../components/firefly/Pagination';
+import { FfError } from '../../components/firefly/States';
+import { useSiteConfig } from '../../config/site-context';
 import { formatDate, splitByKeyword } from '../../utils/firefly';
 
 function Highlight({ text, keyword }: { text: string; keyword: string }) {

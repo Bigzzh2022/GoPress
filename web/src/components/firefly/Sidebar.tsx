@@ -25,6 +25,16 @@ const widgetIcons: Record<ThemeWidgetType, IconName> = {
   site_info: 'list',
 };
 
+function announcementStorageKey(title: string, content: string) {
+  const input = `${title}\u0000${content}`;
+  let hash = 2166136261;
+  for (let index = 0; index < input.length; index += 1) {
+    hash ^= input.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `firefly-announcement-closed-${(hash >>> 0).toString(36)}`;
+}
+
 function Widget({
   type,
   title,

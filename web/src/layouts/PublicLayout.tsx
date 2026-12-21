@@ -59,7 +59,6 @@ export function PublicLayout() {
   const showRight =
     sidebarEnabled
     && theme.sidebar_position !== 'left'
-    && !isPost
     && (!isPost || !theme.hide_sidebar_on_post_page);
 
   useEffect(() => {

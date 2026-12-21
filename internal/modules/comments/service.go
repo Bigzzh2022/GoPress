@@ -180,6 +180,9 @@ func (s *Service) Create(ctx context.Context, slug string, input CreateInput) (m
 			}
 			return model.CommentDTO{}, err
 		}
+		if err := validateReplyParent(parent); err != nil {
+			return model.CommentDTO{}, err
+		}
 		comment.ParentID = &parent.ID
 		if parent.RootID != nil {
 			comment.RootID = parent.RootID
