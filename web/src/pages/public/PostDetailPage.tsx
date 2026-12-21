@@ -29,12 +29,6 @@ export default function PostDetailPage() {
     queryFn: () => blogApi.related(slug),
     enabled: !!slug,
   });
-  const allPostsQuery = useQuery({
-    queryKey: ['public', 'posts', 'navigation'],
-    queryFn: () => blogApi.posts({ page: 1, page_size: 100 }),
-    enabled: !!postQuery.data,
-    staleTime: 5 * 60 * 1000,
-  });
   const profileQuery = useQuery({ queryKey: ['public', 'profile'], queryFn: blogApi.profile });
 
   const post = postQuery.data;
@@ -87,10 +81,8 @@ export default function PostDetailPage() {
   }
 
   const date = post.published_at || post.created_at;
-  const all = allPostsQuery.data?.items || [];
-  const index = all.findIndex((item) => item.slug === post.slug);
-  const newer = index > 0 ? all[index - 1] : undefined;
-  const older = index >= 0 && index < all.length - 1 ? all[index + 1] : undefined;
+  const newer = post.prev;
+  const older = post.next;
   const author = profileQuery.data?.name || profileConfig.name;
 
   return (
