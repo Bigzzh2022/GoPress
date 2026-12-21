@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import dayjs from 'dayjs';
 import type { PostSummary } from '../types';
 import { CoverArt } from './CoverArt';
-import { readingTime } from '../utils/markdown';
+import { postReadingMinutes } from '../utils/firefly';
 
 export function PostCard({ post, featured = false }: { post: PostSummary; featured?: boolean }) {
   const date = post.published_at || post.created_at;
@@ -29,7 +29,7 @@ export function PostCard({ post, featured = false }: { post: PostSummary; featur
               <Link key={tag.id} to={`/posts?tag=${encodeURIComponent(tag.slug)}`}>#{tag.name}</Link>
             ))}
           </div>
-          <span className="reading-time"><Clock3 size={14} aria-hidden="true" />{readingTime('content_md' in post ? String(post.content_md) : post.excerpt)} 分钟</span>
+          <span className="reading-time"><Clock3 size={14} aria-hidden="true" />{post.reading_minutes ?? postReadingMinutes(post)} 分钟</span>
         </div>
       </div>
     </article>

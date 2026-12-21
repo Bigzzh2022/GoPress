@@ -169,7 +169,21 @@ export default function AdminPostsPage() {
               render: (status: PostStatus, post) => {
                 if (isTrash) return <Tag color="default">回收站</Tag>;
                 const scheduled = status === 'published' && post.published_at && dayjs(post.published_at).isAfter(dayjs());
-                return <div className="status-cell"><Select<PostStatus> size="small" value={status} loading={statusMutation.isPending && statusMutation.variables?.id === post.id} onChange={(next) => statusMutation.mutate({ id: post.id, status: next })} options={Object.entries(statusText).map(([value, label]) => ({ value, label }))} aria-label={`修改 ${post.title} 状态`} />{scheduled && <Tag className="status-scheduled">定时</Tag>}</div>;
+                return <div className="status-cell"><Select<PostStatus> size="small" value={status} loading={statusMutation.isPending && statusMutation.variables?.id === post.id} onChange={(next) => {
+                  if (next === status) return;
+                  const action = next === 'published' ? '发布' : '转为草稿';
+                  modal.confirm({
+                    title: `确认${action}？`,
+                    content: next === 'published'
+                      ? `《${post.title}》将立即公开显示在站点上。`
+                      : `《${post.title}》将从公开站点下线，仅保留在后台。`,
+                    okText: `确认${action}`,
+                    cancelText: '取消',
+                    onOk: () => new Promise<void>((resolve) => {
+                      statusMutation.mutate({ id: post.id, status: next }, { onSettled: () => resolve() });
+                    }),
+                  });
+                }} options={Object.entries(statusText).map(([value, label]) => ({ value, label }))} aria-label={`修改 ${post.title} 状态`} />{scheduled && <Tag className="status-scheduled">定时</Tag>}</div>;
               },
             },
             {

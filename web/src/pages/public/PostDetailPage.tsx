@@ -35,8 +35,8 @@ export default function PostDetailPage() {
   useDocumentTitle(post?.title || '文章');
 
   const toc = useMemo(() => extractHeadings(post?.content_md || ''), [post?.content_md]);
-  const words = post ? postWordCount(post) : 0;
-  const minutes = post ? postReadingMinutes(post) : 0;
+  const words = post ? post.word_count ?? postWordCount(post) : 0;
+  const minutes = post ? post.reading_minutes ?? postReadingMinutes(post) : 0;
 
   useEffect(() => {
     if (!post) {
@@ -51,6 +51,7 @@ export default function PostDetailPage() {
         published: post.published_at || post.created_at,
         words,
         minutes,
+        image: post.cover_image,
       },
     });
     return () => setHero(null);

@@ -42,6 +42,8 @@ export interface PostSummary {
   slug: string;
   excerpt: string;
   cover_image: string;
+  word_count?: number;
+  reading_minutes?: number;
   status: PostStatus;
   category_id: number | null;
   category: Category | null;

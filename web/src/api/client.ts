@@ -76,9 +76,39 @@ api.interceptors.response.use(
   },
 );
 
+const backendMessages = new Map<string, string>([
+  ['post slug already exists, including posts in the recycle bin', '文章别名已存在，回收站中的文章也会占用该别名。'],
+  ['email already exists', '该邮箱已被使用，请更换邮箱。'],
+  ['invalid email or password', '邮箱或密码错误。'],
+  ['too many login attempts', '登录尝试过于频繁，请稍后再试。'],
+  ['too many refresh attempts', '登录状态刷新过于频繁，请稍后再试。'],
+  ['invalid comment query', '评论查询参数无效。'],
+  ['invalid comment status', '评论状态无效。'],
+  ['invalid comment id', '评论 ID 无效。'],
+  ['missing bearer token', '缺少认证信息，请重新登录。'],
+  ['invalid or expired access token', '认证信息无效或已过期，请重新登录。'],
+  ['access token has been revoked', '认证信息已失效，请重新登录。'],
+  ['missing refresh token', '缺少登录凭证，请重新登录。'],
+  ['invalid refresh token', '登录凭证无效，请重新登录。'],
+  ['invalid refresh session', '登录状态无效，请重新登录。'],
+]);
+
+function localizeBackendMessage(message: string, config?: InternalAxiosRequestConfig) {
+  if (message === 'too many requests') {
+    const isCommentCreate = config?.method?.toUpperCase() === 'POST'
+      && /^\/posts\/[^/]+\/comments\/?$/.test(config.url || '');
+    return isCommentCreate
+      ? '评论提交过于频繁，请稍后再试。'
+      : '公开内容请求过于频繁，请稍后再试。';
+  }
+  return backendMessages.get(message) ?? message;
+}
+
 export function getErrorMessage(error: unknown, fallback = '请求未能完成，请稍后重试。') {
   if (axios.isAxiosError<ApiErrorBody>(error)) {
-    return error.response?.data?.error?.message || error.message || fallback;
+    const message = error.response?.data?.error?.message;
+    if (message) return localizeBackendMessage(message, error.config);
+    return error.message || fallback;
   }
   return error instanceof Error ? error.message : fallback;
 }

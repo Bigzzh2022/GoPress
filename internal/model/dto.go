@@ -90,20 +90,22 @@ func ToMediaDTO(media Media) MediaDTO {
 }
 
 type PostSummary struct {
-	ID          uint          `json:"id"`
-	Title       string        `json:"title"`
-	Slug        string        `json:"slug"`
-	Excerpt     string        `json:"excerpt"`
-	CoverImage  string        `json:"cover_image"`
-	Status      string        `json:"status"`
-	CategoryID  *uint         `json:"category_id"`
-	Category    *CategoryDTO  `json:"category"`
-	Tags        []TagDTO      `json:"tags"`
-	Author      PublicUserDTO `json:"author"`
-	PublishedAt *time.Time    `json:"published_at"`
-	DeletedAt   *time.Time    `json:"deleted_at"`
-	CreatedAt   time.Time     `json:"created_at"`
-	UpdatedAt   time.Time     `json:"updated_at"`
+	ID             uint          `json:"id"`
+	Title          string        `json:"title"`
+	Slug           string        `json:"slug"`
+	Excerpt        string        `json:"excerpt"`
+	CoverImage     string        `json:"cover_image"`
+	Status         string        `json:"status"`
+	WordCount      int           `json:"word_count"`
+	ReadingMinutes int           `json:"reading_minutes"`
+	CategoryID     *uint         `json:"category_id"`
+	Category       *CategoryDTO  `json:"category"`
+	Tags           []TagDTO      `json:"tags"`
+	Author         PublicUserDTO `json:"author"`
+	PublishedAt    *time.Time    `json:"published_at"`
+	DeletedAt      *time.Time    `json:"deleted_at"`
+	CreatedAt      time.Time     `json:"created_at"`
+	UpdatedAt      time.Time     `json:"updated_at"`
 }
 
 // PostLink is the minimal neighbor reference used by post navigation.
@@ -207,9 +209,11 @@ func ToPostSummary(post Post) PostSummary {
 	if post.DeletedAt.Valid {
 		deletedAt = &post.DeletedAt.Time
 	}
+	words, minutes := PostStats(post.ContentMD)
 	return PostSummary{
 		ID: post.ID, Title: post.Title, Slug: post.Slug, Excerpt: post.Excerpt,
 		CoverImage: post.CoverImage, Status: post.Status, CategoryID: post.CategoryID,
+		WordCount: words, ReadingMinutes: minutes,
 		Category: category, Tags: tags, Author: ToPublicUserDTO(post.Author),
 		PublishedAt: post.PublishedAt, DeletedAt: deletedAt,
 		CreatedAt: post.CreatedAt, UpdatedAt: post.UpdatedAt,

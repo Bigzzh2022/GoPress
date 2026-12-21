@@ -108,8 +108,8 @@ fi
 if [[ -d "$APP_DIR/.git" ]]; then
   log "更新代码：$APP_DIR"
   git -C "$APP_DIR" fetch origin "$BRANCH" --depth 1
-  git -C "$APP_DIR" checkout "$BRANCH"
-  git -C "$APP_DIR" pull --ff-only origin "$BRANCH"
+  git -C "$APP_DIR" checkout -B "$BRANCH" "origin/$BRANCH"
+  git -C "$APP_DIR" reset --hard "origin/$BRANCH"
 else
   if [[ -d "$APP_DIR" && -n "$(ls -A "$APP_DIR" 2>/dev/null)" ]]; then
     die "$APP_DIR 已存在且不是 Git 仓库，请先移走或通过 APP_DIR 指定其他目录"

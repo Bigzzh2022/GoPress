@@ -7,6 +7,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { adminApi } from '../../api/admin';
 import { getErrorMessage } from '../../api/client';
 import { useDocumentTitle } from '../../app/hooks';
+import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { VditorEditor } from '../../components/VditorEditor';
 import type { PostPayload, PostStatus } from '../../types';
 
@@ -27,6 +28,8 @@ export default function PostEditorPage() {
   const scheduledAt = watchedStatus === 'published' && watchedPublishedAt && watchedPublishedAt.isAfter(dayjs()) ? watchedPublishedAt : null;
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewHtml, setPreviewHtml] = useState('');
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
   useDocumentTitle(isEdit ? '编辑文章' : '写新文章');
 
   const postQuery = useQuery({ queryKey: ['admin', 'post', postId], queryFn: () => adminApi.post(postId!), enabled: isEdit });
@@ -36,6 +39,7 @@ export default function PostEditorPage() {
     mutationFn: (payload: PostPayload) => isEdit ? adminApi.updatePost(postId, payload) : adminApi.createPost(payload),
     onSuccess: async (post) => {
       message.success(isEdit ? '文章已保存' : '文章已创建');
+      setDirty(false);
       queryClient.setQueryData(['admin', 'post', post.id], post);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin', 'posts'] }),
@@ -81,7 +85,7 @@ export default function PostEditorPage() {
   return (
     <div className="admin-page post-editor-page">
       <div className="editor-topbar"><div><Link to="/admin/posts" className="editor-back"><ArrowLeftOutlined /> 返回文章管理</Link><h1>{isEdit ? '编辑文章' : '写新文章'}</h1></div><div><Button icon={<EyeOutlined />} loading={preview.isPending} onClick={() => { const content = form.getFieldValue('content_md') as string; if (!content?.trim()) { message.info('请先写一些内容再预览'); return; } preview.mutate(content); }}>预览</Button><Button type="primary" icon={<SaveOutlined />} loading={save.isPending} onClick={() => form.submit()}>保存文章</Button></div></div>
-      <Form<PostFormValues> key={postId || 'new'} form={form} layout="vertical" requiredMark={false} initialValues={initialValues || { title: '', slug: '', excerpt: '', content_md: '', cover_image: '', category_id: null, tag_ids: [], status: 'draft', published_at: null }} onFinish={submit} className="post-form">
+      <Form<PostFormValues> key={postId || 'new'} form={form} layout="vertical" requiredMark={false} initialValues={initialValues || { title: '', slug: '', excerpt: '', content_md: '', cover_image: '', category_id: null, tag_ids: [], status: 'draft', published_at: null }} onFinish={submit} onValuesChange={() => setDirty(true)} className="post-form">
         <div className="editor-main">
           <Card className="editor-writing-card">
             <Form.Item name="title" rules={[{ required: true, message: '请输入文章标题' }, { max: 120 }]}><Input className="editor-title-input" placeholder="输入一个清晰、准确的标题…" bordered={false} /></Form.Item>

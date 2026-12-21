@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { blogApi } from '../../api/blog';
 import { useSiteConfig } from '../../config/site-context';
 import type { ThemeWidget, ThemeWidgetType } from '../../types';
-import { daysSince } from '../../utils/firefly';
+import { daysSince, resolveSocialHref } from '../../utils/firefly';
 import { FfIcon, type IconName } from './Icon';
 
 const widgetTitles: Record<ThemeWidgetType, string> = {
@@ -24,6 +24,16 @@ const widgetIcons: Record<ThemeWidgetType, IconName> = {
   stats: 'article',
   site_info: 'list',
 };
+
+function announcementStorageKey(title: string, content: string) {
+  const input = `${title}\u0000${content}`;
+  let hash = 2166136261;
+  for (let index = 0; index < input.length; index += 1) {
+    hash ^= input.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return `firefly-announcement-closed-${(hash >>> 0).toString(36)}`;
+}
 
 function Widget({
   type,
@@ -68,9 +78,7 @@ function ProfileWidget() {
       {bio && <p className="ff-profile-bio">{bio}</p>}
       <div className="ff-profile-links">
         {theme.social_links.map((link) => {
-          const href = link.icon === 'mail' && contactEmail && (!link.url || link.url === 'mailto:')
-            ? `mailto:${contactEmail}`
-            : link.url;
+          const href = resolveSocialHref(link, contactEmail);
           return (
             <a
               key={link.name}
@@ -94,18 +102,20 @@ function ProfileWidget() {
 function AnnouncementWidget() {
   const { theme } = useSiteConfig();
   const announcement = theme.announcement;
-  const [closed, setClosed] = useState(() => {
+  const storageKey = announcementStorageKey(announcement.title || '', announcement.content);
+  const [closedKey, setClosedKey] = useState<string | null>(() => {
     try {
-      return window.localStorage.getItem('firefly-announcement-closed') === '1';
+      return window.localStorage.getItem(storageKey) === '1' ? storageKey : null;
     } catch {
-      return false;
+      return null;
     }
   });
+  const closed = closedKey === storageKey;
   if (!announcement.enable || !announcement.content.trim() || closed) return null;
   const close = () => {
-    setClosed(true);
+    setClosedKey(storageKey);
     try {
-      window.localStorage.setItem('firefly-announcement-closed', '1');
+      window.localStorage.setItem(storageKey, '1');
     } catch {
       // 隐私模式下写入失败时仅关闭当前会话。
     }

@@ -5,7 +5,9 @@ import { blogApi } from '../../api/blog';
 import { getErrorMessage } from '../../api/client';
 import { useDocumentTitle } from '../../app/hooks';
 import { FfIcon } from '../../components/firefly/Icon';
-import { FfError, FfLoading } from '../../components/firefly/States';
+import { FfPagination } from '../../components/firefly/Pagination';
+import { FfError } from '../../components/firefly/States';
+import { useSiteConfig } from '../../config/site-context';
 import { formatDate, splitByKeyword } from '../../utils/firefly';
 
 function Highlight({ text, keyword }: { text: string; keyword: string }) {
@@ -22,13 +24,16 @@ export default function SearchPage() {
   useDocumentTitle('搜索');
   const [searchParams, setSearchParams] = useSearchParams();
   const query = searchParams.get('q') || '';
+  const page = Math.max(1, Number(searchParams.get('page')) || 1);
+  const { theme } = useSiteConfig();
+  const pageSize = Math.max(1, theme.posts_per_page || 10);
   const [input, setInput] = useState(query);
 
   useEffect(() => setInput(query), [query]);
 
   const postsQuery = useQuery({
-    queryKey: ['public', 'search-page', query],
-    queryFn: () => blogApi.posts({ page: 1, page_size: 20, keyword: query }),
+    queryKey: ['public', 'search-page', query, page, pageSize],
+    queryFn: () => blogApi.posts({ page, page_size: pageSize, keyword: query }),
     enabled: !!query,
   });
 
@@ -38,7 +43,14 @@ export default function SearchPage() {
     setSearchParams(next ? { q: next } : {});
   };
 
+  const changePage = (nextPage: number) => {
+    const params: Record<string, string> = { q: query };
+    if (nextPage > 1) params.page = String(nextPage);
+    setSearchParams(params);
+  };
+
   const results = postsQuery.data?.items || [];
+  const totalPages = postsQuery.data?.total_pages || 0;
 
   return (
     <>
@@ -87,6 +99,10 @@ export default function SearchPage() {
             <p><Highlight text={post.excerpt || ''} keyword={query} /></p>
           </Link>
         ))}
+
+        {query && !postsQuery.isLoading && !postsQuery.isError && (
+          <FfPagination page={page} totalPages={totalPages} onChange={changePage} />
+        )}
       </section>
     </>
   );

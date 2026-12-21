@@ -13,8 +13,8 @@ export function FireflyPostCard({ post }: { post: PostSummary }) {
   const hiddenTags = layout.show_tags
     ? Math.max(0, (post.tags?.length || 0) - tags.length)
     : 0;
-  const words = postWordCount(post);
-  const minutes = postReadingMinutes(post);
+  const words = post.word_count ?? postWordCount(post);
+  const minutes = post.reading_minutes ?? postReadingMinutes(post);
   const showCover = layout.show_cover;
   const hasCover = showCover && !!post.cover_image;
   const showMeta = layout.show_published || layout.show_category || layout.show_reading_time;

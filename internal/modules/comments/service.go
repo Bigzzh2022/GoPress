@@ -180,6 +180,12 @@ func (s *Service) Create(ctx context.Context, slug string, input CreateInput) (m
 			}
 			return model.CommentDTO{}, err
 		}
+		if parent.Status != model.CommentStatusApproved {
+			return model.CommentDTO{}, &ValidationError{Message: "该评论尚未通过审核，暂时无法回复"}
+		}
+		if err := validateReplyParent(parent); err != nil {
+			return model.CommentDTO{}, err
+		}
 		comment.ParentID = &parent.ID
 		if parent.RootID != nil {
 			comment.RootID = parent.RootID
@@ -298,6 +304,15 @@ func (s *Service) Delete(ctx context.Context, id uint) error {
 		frontier = children
 	}
 	return s.db.WithContext(ctx).Where("id IN ?", ids).Delete(&model.Comment{}).Error
+}
+
+// validateReplyParent keeps public threads flat: readers may only reply to a
+// top-level comment, so the tree never grows beyond two levels.
+func validateReplyParent(parent model.Comment) error {
+	if parent.ParentID != nil {
+		return &ValidationError{Message: "只能回复顶层评论"}
+	}
+	return nil
 }
 
 func normalizeInput(input CreateInput) (CreateInput, error) {
