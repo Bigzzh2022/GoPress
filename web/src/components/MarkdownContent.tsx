@@ -1,5 +1,7 @@
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
 import rehypeHighlight from 'rehype-highlight';
 import type { Components } from 'react-markdown';
 import { headingId, nodeText } from '../utils/markdown';
@@ -24,8 +26,11 @@ export function MarkdownContent({ content, className = 'article-body' }: { conte
   return (
     <div className={className} data-testid="markdown-content">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[[rehypeHighlight, { detect: false, ignoreMissing: true }]]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[
+          [rehypeKatex, { throwOnError: false, strict: false }],
+          [rehypeHighlight, { detect: false, ignoreMissing: true }],
+        ]}
         components={components}
         skipHtml
       >

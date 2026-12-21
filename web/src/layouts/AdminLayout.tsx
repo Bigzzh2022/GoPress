@@ -43,13 +43,13 @@ export function AdminLayout() {
     },
   });
 
-  const menu = <Menu mode="inline" items={menuItems} selectedKeys={[selectedKey]} onClick={({ key }) => { navigate(key); setMobileOpen(false); }} />;
+  const menu = <Menu theme="dark" mode="inline" items={menuItems} selectedKeys={[selectedKey]} onClick={({ key }) => { navigate(key); setMobileOpen(false); }} />;
   const sidebar = <><Link to="/admin" className="admin-brand"><span>G</span>{!sidebarCollapsed && <div>GoPress<small>CONTENT STUDIO</small></div>}</Link>{menu}<div className="admin-sidebar-note">{!sidebarCollapsed && <><span>写作提示</span><p>清晰的表达，始于清晰的思考。</p></>}</div></>;
 
   return (
     <Layout className="admin-shell">
       <Sider className="admin-sider" width={236} collapsedWidth={76} collapsed={sidebarCollapsed} trigger={null} breakpoint="lg">{sidebar}</Sider>
-      <Drawer className="admin-mobile-drawer" placement="left" open={mobileOpen} onClose={() => setMobileOpen(false)} width={250} closable={false} styles={{ body: { padding: 0 } }}>{sidebar}</Drawer>
+      <Drawer className="admin-mobile-drawer" placement="left" open={mobileOpen} onClose={() => setMobileOpen(false)} width={250} closable={false} styles={{ body: { padding: 0, background: '#202521' } }}>{sidebar}</Drawer>
       <Layout>
         <Header className="admin-header">
           <div className="admin-header-left">

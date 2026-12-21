@@ -1469,6 +1469,14 @@ body.firefly-body {
   line-height: 1.9;
   overflow-wrap: break-word;
 }
+.ff-markdown .katex {
+  font-size: 1.05em;
+}
+.ff-markdown .katex-display {
+  padding: 0.4rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
 .ff-markdown > *:first-child {
   margin-top: 0;
 }
