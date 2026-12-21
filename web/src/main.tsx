@@ -10,6 +10,7 @@ import App from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { queryClient } from './app/queryClient';
 import 'highlight.js/styles/github.css';
+import 'katex/dist/katex.min.css';
 import './styles.css';
 import './styles/firefly.css';
 

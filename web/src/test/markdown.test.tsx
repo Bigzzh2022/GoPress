@@ -27,4 +27,16 @@ describe('MarkdownContent', () => {
     expect(external).toHaveAttribute('rel', expect.stringContaining('noopener'));
     expect(container.querySelector('script')).not.toBeInTheDocument();
   });
+
+  it('renders inline and block LaTeX formulas', () => {
+    const content = String.raw`质能方程 $E=mc^2$
+
+$$
+\int_0^1 x^2 \, dx
+$$`;
+    const { container } = render(<MarkdownContent content={content} />);
+
+    expect(container.querySelector('.katex')).toBeInTheDocument();
+    expect(container.querySelector('.katex-display')).toBeInTheDocument();
+  });
 });
