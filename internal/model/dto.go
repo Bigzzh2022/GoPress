@@ -110,6 +110,38 @@ type PostDetail struct {
 	ContentHTML string `json:"content_html"`
 }
 
+// ArchivePost is the lightweight entry used by the archive timeline.
+type ArchivePost struct {
+	Slug        string       `json:"slug"`
+	Title       string       `json:"title"`
+	PublishedAt *time.Time   `json:"published_at"`
+	Category    *CategoryDTO `json:"category"`
+	Tags        []TagDTO     `json:"tags"`
+}
+
+// ArchiveYear groups published posts by their publication year.
+type ArchiveYear struct {
+	Year  int           `json:"year"`
+	Count int           `json:"count"`
+	Posts []ArchivePost `json:"posts"`
+}
+
+func ToArchivePost(post Post) ArchivePost {
+	tags := make([]TagDTO, 0, len(post.Tags))
+	for _, tag := range post.Tags {
+		tags = append(tags, ToTagDTO(tag))
+	}
+	var category *CategoryDTO
+	if post.Category != nil {
+		dto := ToCategoryDTO(*post.Category)
+		category = &dto
+	}
+	return ArchivePost{
+		Slug: post.Slug, Title: post.Title, PublishedAt: post.PublishedAt,
+		Category: category, Tags: tags,
+	}
+}
+
 func ToUserDTO(user User) UserDTO {
 	return UserDTO{
 		ID: user.ID, Name: user.Name, Email: user.Email,

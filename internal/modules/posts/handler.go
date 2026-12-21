@@ -97,6 +97,22 @@ func (h *Handler) PublicDetail(c *gin.Context) {
 	response.OK(c, detail)
 }
 
+func (h *Handler) PublicArchives(c *gin.Context) {
+	key := h.cache.PublicKey(c, "posts:archives", "all")
+	var cached []model.ArchiveYear
+	if h.cache.GetJSON(c, key, &cached) {
+		response.OK(c, cached)
+		return
+	}
+	years, err := h.service.Archive(c)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	h.cache.SetJSON(c, key, years)
+	response.OK(c, years)
+}
+
 func (h *Handler) AdminDetail(c *gin.Context) {
 	id, ok := pathID(c)
 	if !ok {

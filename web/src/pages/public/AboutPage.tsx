@@ -1,55 +1,88 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Braces, Coffee, Compass, Mail, MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { blogApi } from '../../api/blog';
-import { getErrorMessage } from '../../api/client';
 import { useDocumentTitle } from '../../app/hooks';
-import { ErrorState, LoadingSkeleton } from '../../components/Feedback';
+import { FfIcon, type IconName } from '../../components/firefly/Icon';
+import { profileConfig, siteConfig } from '../../config/firefly';
 
 export default function AboutPage() {
-  useDocumentTitle('关于');
+  useDocumentTitle('关于我');
   const profileQuery = useQuery({ queryKey: ['public', 'profile'], queryFn: blogApi.profile });
-  const settingsQuery = useQuery({ queryKey: ['public', 'settings'], queryFn: blogApi.settings, staleTime: 5 * 60 * 1000 });
+  const settingsQuery = useQuery({
+    queryKey: ['public', 'settings'],
+    queryFn: blogApi.settings,
+    staleTime: 5 * 60 * 1000,
+  });
   const profile = profileQuery.data;
-  const siteName = settingsQuery.data?.site_name || 'GoPress';
-  const contactEmail = settingsQuery.data?.contact_email || 'hello@gopress.dev';
+  const name = profile?.name || profileConfig.name;
+  const bio = profile?.bio || profileConfig.bio;
+  const avatar = profile?.avatar || profileConfig.avatar;
+  const email = settingsQuery.data?.contact_email;
+  const siteName = settingsQuery.data?.site_name || siteConfig.title;
 
   return (
-    <div className="about-page">
-      <section className="about-hero page-container">
-        <div className="about-intro">
-          <p className="eyebrow">ABOUT THE PERSON BEHIND THE SCREEN</p>
-          <h1>工程师，<br />写作者，<br /><span>长期主义者。</span></h1>
-          <p className="about-lead">我相信好的软件和好的文字有相同的标准：<br />清晰、克制，并且经得起时间。</p>
+    <>
+      <section className="ff-card ff-about-hero">
+        <div className="ff-about-avatar">
+          <img src={avatar} alt={`${name} 的头像`} />
         </div>
-        <div className="profile-card">
-          {profileQuery.isLoading ? <LoadingSkeleton cards={1} /> : profileQuery.isError ? <ErrorState message={getErrorMessage(profileQuery.error)} onRetry={() => profileQuery.refetch()} /> : (
+        <div>
+          <h1>{name}</h1>
+          <p>{bio}</p>
+          <div className="ff-about-links">
+            {profileConfig.links.map((link) => (
+              <a
+                key={link.name}
+                className="ff-profile-link"
+                href={link.icon === 'mail' && email ? `mailto:${email}` : link.url}
+                target={link.url.startsWith('http') ? '_blank' : undefined}
+                rel={link.url.startsWith('http') ? 'noreferrer noopener' : undefined}
+              >
+                <FfIcon name={link.icon as IconName} size={17} />
+                {link.name}
+              </a>
+            ))}
+            <Link className="ff-profile-link" to="/archive">
+              <FfIcon name="archive" size={17} />
+              文章归档
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <article className="ff-card ff-about-body">
+        <h2>关于这个站点</h2>
+        <p>
+          {siteName} 是一个使用 Go、React 与 MySQL 构建的全栈博客。公开阅读站点采用
+          Firefly 主题的视觉语言：横幅壁纸、玻璃拟态导航栏、个人资料侧栏、卡片式文章列表，
+          以及覆盖归档、分类、标签和搜索的完整阅读路径。
+        </p>
+        <p>
+          这里记录真实的工程实践：一次故障的排查过程、一个架构取舍的来龙去脉，
+          或是一个让代码更清晰的微小决定。内容不追逐更新频率，只希望经得起回看。
+        </p>
+
+        <h2>我在做什么</h2>
+        <ul>
+          <li>用 Go 构建可维护的后端服务，关注边界、可观测性与失败处理。</li>
+          <li>把前端当作产品来打磨，重视可访问性、响应式与阅读体验。</li>
+          <li>持续写作与复盘，让经验可以被检索、被讨论，也被时间检验。</li>
+        </ul>
+
+        <h2>联系我</h2>
+        <p>
+          如果你对文章内容有疑问，或者想聊聊工程实践，欢迎
+          {email ? (
             <>
-              <div className="profile-monogram" aria-label={`${profile?.name || siteName} 的文字头像`}>{profile?.name?.slice(0, 1) || siteName.slice(0, 1)}<span /></div>
-              <p className="eyebrow">AUTHOR & MAINTAINER</p>
-              <h2>{profile?.name || `${siteName} 作者`}</h2>
-              <p>{profile?.bio || '专注于 Go 与云原生技术，记录真实世界里的软件工程。'}</p>
-              <div className="profile-details"><span><MapPin size={15} />中国 · 远程工作</span><span><Coffee size={15} />咖啡与终端爱好者</span></div>
-              <a className="button button-dark" href={`mailto:${contactEmail}`}><Mail size={16} /> 和我聊聊</a>
+              {' '}
+              <a href={`mailto:${email}`}>发送邮件</a>{' '}
             </>
+          ) : (
+            ' 通过侧边栏的链接'
           )}
-        </div>
-      </section>
-
-      <section className="about-story page-container">
-        <div className="story-label"><span>01</span><p>WHY I WRITE</p></div>
-        <div className="story-content"><h2>写作，是另一种<br />理解世界的方式。</h2><div><p>{siteName} 始于一个简单的想法：把那些散落在终端、issue 和笔记本里的经验，整理成可以被检索、被讨论，也可以被时间检验的内容。</p><p>这里不追求每日更新，也不复制文档。我更愿意分享一次真实故障的排查、一个架构取舍的过程，或是一个让代码更清晰的微小决定。</p></div></div>
-      </section>
-
-      <section className="principles-section">
-        <div className="page-container"><div className="section-heading light"><div><p className="eyebrow">WORKING PRINCIPLES</p><h2>我在意的事情</h2></div></div><div className="principle-grid">
-          <div><Braces /><span>01</span><h3>简单优于巧妙</h3><p>可维护的系统来自清晰的边界、明确的取舍，以及足够无聊的解决方案。</p></div>
-          <div><Compass /><span>02</span><h3>理解先于工具</h3><p>工具会更替，问题却不会。先理解约束与上下文，再选择合适的工具。</p></div>
-          <div><Coffee /><span>03</span><h3>持续而非冲刺</h3><p>阅读、实践、写作和复盘，让进步成为一套可以长期运行的系统。</p></div>
-        </div></div>
-      </section>
-
-      <section className="about-cta page-container"><p className="eyebrow">START SOMEWHERE</p><h2>从一个问题开始，<br />一起把复杂变简单。</h2><Link to="/posts" className="button button-ember">进入文章档案 <ArrowRight size={17} /></Link></section>
-    </div>
+          与我联系。
+        </p>
+      </article>
+    </>
   );
 }

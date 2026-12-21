@@ -58,6 +58,20 @@ export interface PostDetail extends PostSummary {
   content_html: string;
 }
 
+export interface ArchivePost {
+  slug: string;
+  title: string;
+  published_at: string;
+  category: Category | null;
+  tags: Tag[];
+}
+
+export interface ArchiveYear {
+  year: number;
+  count: number;
+  posts: ArchivePost[];
+}
+
 export interface PostPayload {
   title: string;
   slug: string;

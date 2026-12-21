@@ -1,26 +1,66 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, CalendarDays, Clock3, List, UserRound } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
-import dayjs from 'dayjs';
 import { blogApi } from '../../api/blog';
 import { getErrorMessage } from '../../api/client';
 import { useDocumentTitle } from '../../app/hooks';
-import { CoverArt } from '../../components/CoverArt';
 import { CommentSection } from '../../components/CommentSection';
-import { ErrorState, LoadingSkeleton } from '../../components/Feedback';
 import { MarkdownContent } from '../../components/MarkdownContent';
-import { PostCard } from '../../components/PostCard';
-import { extractHeadings, readingTime } from '../../utils/markdown';
+import { FfIcon } from '../../components/firefly/Icon';
+import { usePageHero } from '../../components/firefly/PageHeroContext';
+import { FfError, FfLoading } from '../../components/firefly/States';
+import { MobileToc, FireflyToc } from '../../components/firefly/Toc';
+import { profileConfig } from '../../config/firefly';
+import { formatDate, postReadingMinutes, postWordCount } from '../../utils/firefly';
+import { extractHeadings } from '../../utils/markdown';
 
 export default function PostDetailPage() {
   const { slug = '' } = useParams();
+  const { setHero } = usePageHero();
   const [progress, setProgress] = useState(0);
-  const postQuery = useQuery({ queryKey: ['public', 'post', slug], queryFn: () => blogApi.post(slug), enabled: !!slug });
-  const relatedQuery = useQuery({ queryKey: ['public', 'related', slug], queryFn: () => blogApi.related(slug), enabled: !!slug });
+
+  const postQuery = useQuery({
+    queryKey: ['public', 'post', slug],
+    queryFn: () => blogApi.post(slug),
+    enabled: !!slug,
+  });
+  const relatedQuery = useQuery({
+    queryKey: ['public', 'related', slug],
+    queryFn: () => blogApi.related(slug),
+    enabled: !!slug,
+  });
+  const allPostsQuery = useQuery({
+    queryKey: ['public', 'posts', 'navigation'],
+    queryFn: () => blogApi.posts({ page: 1, page_size: 100 }),
+    enabled: !!postQuery.data,
+    staleTime: 5 * 60 * 1000,
+  });
+  const profileQuery = useQuery({ queryKey: ['public', 'profile'], queryFn: blogApi.profile });
+
   const post = postQuery.data;
   useDocumentTitle(post?.title || '文章');
-  const toc = extractHeadings(post?.content_md || '');
+
+  const toc = useMemo(() => extractHeadings(post?.content_md || ''), [post?.content_md]);
+  const words = post ? postWordCount(post) : 0;
+  const minutes = post ? postReadingMinutes(post) : 0;
+
+  useEffect(() => {
+    if (!post) {
+      setHero(null);
+      return;
+    }
+    setHero({
+      variant: 'post',
+      meta: {
+        title: post.title,
+        description: post.excerpt,
+        published: post.published_at || post.created_at,
+        words,
+        minutes,
+      },
+    });
+    return () => setHero(null);
+  }, [post, words, minutes, setHero]);
 
   useEffect(() => {
     const update = () => {
@@ -30,61 +70,136 @@ export default function PostDetailPage() {
     update();
     window.addEventListener('scroll', update, { passive: true });
     window.addEventListener('resize', update);
-    return () => { window.removeEventListener('scroll', update); window.removeEventListener('resize', update); };
+    return () => {
+      window.removeEventListener('scroll', update);
+      window.removeEventListener('resize', update);
+    };
   }, [post]);
 
-  if (postQuery.isLoading) return <div className="detail-loading page-container"><LoadingSkeleton cards={2} /></div>;
-  if (postQuery.isError || !post) return <div className="page-container detail-loading"><ErrorState message={getErrorMessage(postQuery.error, '文章不存在或已下线。')} onRetry={() => postQuery.refetch()} /><Link to="/posts" className="text-link"><ArrowLeft size={16} /> 返回文章列表</Link></div>;
+  if (postQuery.isLoading) return <FfLoading cards={2} />;
+  if (postQuery.isError || !post) {
+    return (
+      <FfError
+        message={getErrorMessage(postQuery.error, '文章不存在或已下线。')}
+        onRetry={() => postQuery.refetch()}
+      />
+    );
+  }
 
   const date = post.published_at || post.created_at;
+  const all = allPostsQuery.data?.items || [];
+  const index = all.findIndex((item) => item.slug === post.slug);
+  const newer = index > 0 ? all[index - 1] : undefined;
+  const older = index >= 0 && index < all.length - 1 ? all[index + 1] : undefined;
+  const author = profileQuery.data?.name || profileConfig.name;
+
   return (
-    <article className="post-detail">
-      <div className="reading-progress" style={{ width: `${progress}%` }} />
-      <header className="article-header page-container">
-        <Link to="/posts" className="back-link"><ArrowLeft size={16} /> 返回文章</Link>
-        <div className="article-header-grid">
-          <div>
-            <div className="article-category">{post.category?.name || '技术随笔'}<span />GOPRESS JOURNAL</div>
-            <h1>{post.title}</h1>
-            <p className="article-deck">{post.excerpt}</p>
-            <div className="article-meta">
-              <span><UserRound size={16} />{post.author?.name || 'GoPress 作者'}</span>
-              <span><CalendarDays size={16} /><time dateTime={date}>{dayjs(date).format('YYYY 年 M 月 D 日')}</time></span>
-              <span><Clock3 size={16} />约 {readingTime(post.content_md)} 分钟阅读</span>
+    <>
+      <div className="ff-post-shell">
+        <div className="ff-post-main">
+          <MobileToc items={toc} />
+          <article className="ff-card ff-post-card-detail">
+            <div
+              className="ff-reading-progress"
+              style={{ width: `${progress}%` }}
+              aria-hidden="true"
+            />
+            <h1 className="ff-post-detail-title">{post.title}</h1>
+
+            <div className="ff-post-counts">
+              <span>
+                <FfIcon name="calendar" size={15} />
+                <time dateTime={date}>{formatDate(date, 'YYYY 年 M 月 D 日')}</time>
+              </span>
+              <span>
+                <FfIcon name="edit" size={15} />
+                {words} 字
+              </span>
+              <span>
+                <FfIcon name="clock" size={15} />
+                {minutes} 分钟阅读
+              </span>
             </div>
-          </div>
-          <CoverArt seed={post.id} label={post.category?.name || 'ENGINEERING'} large />
+
+            <div className="ff-post-meta">
+              {post.category && (
+                <span>
+                  <FfIcon name="folder" size={13} />
+                  <Link to={`/posts?category=${encodeURIComponent(post.category.slug)}`}>
+                    {post.category.name}
+                  </Link>
+                </span>
+              )}
+              {post.tags?.map((tag) => (
+                <Link
+                  key={tag.id}
+                  className="ff-tag is-soft"
+                  to={`/posts?tag=${encodeURIComponent(tag.slug)}`}
+                >
+                  #{tag.name}
+                </Link>
+              ))}
+            </div>
+
+            <div className="ff-dashed-divider" />
+
+            {post.cover_image && (
+              <img className="ff-post-cover" src={post.cover_image} alt="" loading="lazy" />
+            )}
+
+            <MarkdownContent content={post.content_md} className="ff-markdown" />
+
+            <section className="ff-license" aria-label="版权信息">
+              <strong>版权声明：</strong>
+              本文由 <strong>{author}</strong> 创作，采用
+              <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noreferrer noopener">
+                {' '}CC BY-NC-SA 4.0{' '}
+              </a>
+              许可协议授权。转载请注明出处。
+            </section>
+          </article>
+
+          {(newer || older) && (
+            <nav className="ff-post-nav" aria-label="上一篇与下一篇">
+              {newer ? (
+                <Link to={`/posts/${encodeURIComponent(newer.slug)}`}>
+                  <small>上一篇</small>
+                  <span>{newer.title}</span>
+                </Link>
+              ) : <span />}
+              {older ? (
+                <Link className="is-next" to={`/posts/${encodeURIComponent(older.slug)}`}>
+                  <small>下一篇</small>
+                  <span>{older.title}</span>
+                </Link>
+              ) : <span />}
+            </nav>
+          )}
+
+          {!!relatedQuery.data?.length && (
+            <section className="ff-card ff-related" aria-label="相关文章">
+              <div className="ff-related-head">
+                <h2>相关文章</h2>
+                <Link to="/posts">全部文章</Link>
+              </div>
+              <div className="ff-related-list">
+                {relatedQuery.data.slice(0, 4).map((item) => (
+                  <Link key={item.id} className="ff-related-item" to={`/posts/${encodeURIComponent(item.slug)}`}>
+                    <span>{item.title}</span>
+                    <small>{formatDate(item.published_at || item.created_at)}</small>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section className="ff-card ff-comments-card" aria-label="评论区">
+            <CommentSection slug={slug} />
+          </section>
         </div>
-      </header>
 
-      <div className="article-layout page-container">
-        <aside className="article-aside">
-          <div className="toc">
-            <div className="toc-title"><List size={16} /> 本文目录</div>
-            {toc.length ? <nav aria-label="文章目录">{toc.map((item, index) => <a key={`${item.id}-${index}`} className={item.level === 3 ? 'toc-sub' : ''} href={`#${encodeURIComponent(item.id)}`}>{item.text}</a>)}</nav> : <p>本文没有章节标题</p>}
-          </div>
-          <div className="article-tags">{post.tags?.map((tag) => <Link key={tag.id} to={`/posts?tag=${encodeURIComponent(tag.slug)}`}>#{tag.name}</Link>)}</div>
-        </aside>
-        {!!toc.length && <details className="mobile-toc"><summary><List size={16} /> 查看本文目录</summary><nav>{toc.map((item, index) => <a key={`${item.id}-${index}`} href={`#${encodeURIComponent(item.id)}`}>{item.text}</a>)}</nav></details>}
-        <MarkdownContent content={post.content_md} />
+        <FireflyToc items={toc} />
       </div>
-
-      <footer className="article-end page-container">
-        <div className="article-end-mark">G<span>·</span>P</div>
-        <div><p>感谢读到这里。</p><span>如果这篇文章带来了启发，欢迎将它分享给同样热爱技术的人。</span></div>
-        <button className="button button-outline" onClick={() => navigator.clipboard?.writeText(window.location.href)}>复制文章链接</button>
-      </footer>
-
-      <CommentSection slug={slug} />
-
-      {!!relatedQuery.data?.length && (
-        <section className="related-section">
-          <div className="page-container">
-            <div className="section-heading"><div><p className="eyebrow">KEEP READING</p><h2>继续阅读</h2></div><Link to="/posts" className="text-link">全部文章 <ArrowRight size={16} /></Link></div>
-            <div className="post-grid">{relatedQuery.data.slice(0, 3).map((item) => <PostCard key={item.id} post={item} />)}</div>
-          </div>
-        </section>
-      )}
-    </article>
+    </>
   );
 }

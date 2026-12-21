@@ -7,14 +7,18 @@ import { ProtectedRoute } from './app/ProtectedRoute';
 const HomePage = lazy(() => import('./pages/public/HomePage'));
 const PostsPage = lazy(() => import('./pages/public/PostsPage'));
 const PostDetailPage = lazy(() => import('./pages/public/PostDetailPage'));
+const ArchivePage = lazy(() => import('./pages/public/ArchivePage'));
+const CategoriesPage = lazy(() => import('./pages/public/CategoriesPage'));
+const TagsPage = lazy(() => import('./pages/public/TagsPage'));
+const SearchPage = lazy(() => import('./pages/public/SearchPage'));
 const AboutPage = lazy(() => import('./pages/public/AboutPage'));
 const NotFoundPage = lazy(() => import('./pages/public/NotFoundPage'));
 const LoginPage = lazy(() => import('./pages/admin/LoginPage'));
 const DashboardPage = lazy(() => import('./pages/admin/DashboardPage'));
 const AdminPostsPage = lazy(() => import('./pages/admin/PostsPage'));
 const PostEditorPage = lazy(() => import('./pages/admin/PostEditorPage'));
-const CategoriesPage = lazy(() => import('./pages/admin/CategoriesPage'));
-const TagsPage = lazy(() => import('./pages/admin/TagsPage'));
+const AdminCategoriesPage = lazy(() => import('./pages/admin/CategoriesPage'));
+const AdminTagsPage = lazy(() => import('./pages/admin/TagsPage'));
 const CommentsPage = lazy(() => import('./pages/admin/CommentsPage'));
 const MediaPage = lazy(() => import('./pages/admin/MediaPage'));
 const SettingsPage = lazy(() => import('./pages/admin/SettingsPage'));
@@ -40,8 +44,8 @@ export default function App() {
             <Route path="posts" element={load(<AdminPostsPage />)} />
             <Route path="posts/new" element={load(<PostEditorPage />)} />
             <Route path="posts/:id/edit" element={load(<PostEditorPage />)} />
-            <Route path="categories" element={load(<CategoriesPage />)} />
-            <Route path="tags" element={load(<TagsPage />)} />
+            <Route path="categories" element={load(<AdminCategoriesPage />)} />
+            <Route path="tags" element={load(<AdminTagsPage />)} />
             <Route path="comments" element={load(<CommentsPage />)} />
             <Route path="media" element={load(<MediaPage />)} />
             <Route path="settings" element={load(<SettingsPage />)} />
@@ -54,6 +58,10 @@ export default function App() {
           <Route index element={load(<HomePage />)} />
           <Route path="posts" element={load(<PostsPage />)} />
           <Route path="posts/:slug" element={load(<PostDetailPage />)} />
+          <Route path="archive" element={load(<ArchivePage />)} />
+          <Route path="categories" element={load(<CategoriesPage />)} />
+          <Route path="tags" element={load(<TagsPage />)} />
+          <Route path="search" element={load(<SearchPage />)} />
           <Route path="about" element={load(<AboutPage />)} />
           <Route path="*" element={load(<NotFoundPage />)} />
         </Route>
