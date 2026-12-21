@@ -30,7 +30,7 @@ export default function ProfilePage() {
       message.success('个人资料已保存');
       setUser(user);
       queryClient.setQueryData(['admin', 'profile'], user);
-      queryClient.setQueryData(['public', 'profile'], user);
+      queryClient.invalidateQueries({ queryKey: ['public', 'profile'] });
     },
     onError: (error) => message.error(getErrorMessage(error)),
   });

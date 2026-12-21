@@ -50,7 +50,7 @@ func (h *Handler) Get(c *gin.Context) {
 	}
 	posts := make([]model.Post, 0, 5)
 	if err := h.db.WithContext(c).Preload("Author").Preload("Category").Preload("Tags").
-		Order("created_at DESC").Order("id DESC").Limit(5).Find(&posts).Error; err != nil {
+		Order("updated_at DESC").Order("id DESC").Limit(5).Find(&posts).Error; err != nil {
 		response.Error(c, http.StatusInternalServerError, response.CodeInternal, "could not load recent posts")
 		return
 	}
