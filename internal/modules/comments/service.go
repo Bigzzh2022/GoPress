@@ -54,12 +54,12 @@ type ListParams struct {
 }
 
 type ListResult struct {
-	Items        []model.CommentDTO
-	Total        int64
-	CommentCount int64
-	Page         int
-	PageSize     int
-	TotalPages   int
+	Items        []model.CommentDTO `json:"items"`
+	Total        int64              `json:"total"`
+	CommentCount int64              `json:"comment_count"`
+	Page         int                `json:"page"`
+	PageSize     int                `json:"page_size"`
+	TotalPages   int                `json:"total_pages"`
 }
 
 type AdminListParams struct {
