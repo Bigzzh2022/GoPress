@@ -86,6 +86,7 @@ func NewRouter(cfg config.Config, db *gorm.DB, publicCache *cache.Cache) *gin.En
 	public.GET("/posts", postHandler.PublicList)
 	public.GET("/posts/:slug", postHandler.PublicDetail)
 	public.GET("/posts/:slug/related", postHandler.Related)
+	public.GET("/archives", postHandler.PublicArchives)
 	public.GET("/posts/:slug/comments", commentHandler.PublicList)
 	public.POST("/posts/:slug/comments", middleware.Limit(commentLimiter), commentHandler.Create)
 	public.GET("/categories", taxonomyHandler.PublicCategories)

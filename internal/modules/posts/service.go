@@ -130,6 +130,37 @@ func (s *Service) List(ctx context.Context, params ListParams, publicOnly bool) 
 	return items, total, nil
 }
 
+func (s *Service) Archive(ctx context.Context) ([]model.ArchiveYear, error) {
+	var posts []model.Post
+	err := published(s.db.WithContext(ctx).Model(&model.Post{}), time.Now()).
+		Scopes(withPreloads).
+		Order("posts.published_at DESC").
+		Order("posts.id DESC").
+		Find(&posts).Error
+	if err != nil {
+		return nil, err
+	}
+	years := make([]model.ArchiveYear, 0)
+	index := make(map[int]int)
+	for _, post := range posts {
+		if post.PublishedAt == nil {
+			continue
+		}
+		year := post.PublishedAt.Year()
+		position, ok := index[year]
+		if !ok {
+			years = append(years, model.ArchiveYear{
+				Year: year, Posts: make([]model.ArchivePost, 0),
+			})
+			position = len(years) - 1
+			index[year] = position
+		}
+		years[position].Posts = append(years[position].Posts, model.ToArchivePost(post))
+		years[position].Count = len(years[position].Posts)
+	}
+	return years, nil
+}
+
 func applyFilters(query *gorm.DB, params ListParams) *gorm.DB {
 	if keyword := strings.TrimSpace(params.Keyword); keyword != "" {
 		keyword = "%" + escapeLike(keyword) + "%"
