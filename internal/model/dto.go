@@ -38,11 +38,12 @@ type TagDTO struct {
 }
 
 type SiteSettingsDTO struct {
-	SiteName        string `json:"site_name"`
-	SiteTagline     string `json:"site_tagline"`
-	SiteDescription string `json:"site_description"`
-	FooterText      string `json:"footer_text"`
-	ContactEmail    string `json:"contact_email"`
+	SiteName        string      `json:"site_name"`
+	SiteTagline     string      `json:"site_tagline"`
+	SiteDescription string      `json:"site_description"`
+	FooterText      string      `json:"footer_text"`
+	ContactEmail    string      `json:"contact_email"`
+	Theme           ThemeConfig `json:"theme"`
 }
 
 type MediaDTO struct {
@@ -76,6 +77,7 @@ type AdminCommentDTO struct {
 	Email          string    `json:"email"`
 	QQ             string    `json:"qq"`
 	Content        string    `json:"content"`
+	Status         string    `json:"status"`
 	CreatedAt      time.Time `json:"created_at"`
 }
 
@@ -187,7 +189,7 @@ func ToSiteSettingsDTO(setting SiteSetting) SiteSettingsDTO {
 	return SiteSettingsDTO{
 		SiteName: setting.SiteName, SiteTagline: setting.SiteTagline,
 		SiteDescription: setting.SiteDescription, FooterText: setting.FooterText,
-		ContactEmail: setting.ContactEmail,
+		ContactEmail: setting.ContactEmail, Theme: ParseThemeConfig(setting.ThemeConfig),
 	}
 }
 

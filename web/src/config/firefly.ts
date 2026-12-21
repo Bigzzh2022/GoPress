@@ -1,356 +1,145 @@
 /**
- * Firefly 主题配置。
+ * Firefly 主题默认配置。
  *
- * 该文件对应 Firefly 原项目的 src/config 目录：站点、导航栏、个人资料、
- * 公告、侧边栏组件与横幅壁纸的默认值都集中在这里，React 组件只读取
- * 配置，不把文案写死在页面里。后端返回的站点设置和个人资料会覆盖
- * 这里的可覆盖项（站点名、签名、头像、联系方式）。
+ * 运行时真正的配置来自后台「站点设置」接口返回的 theme 字段；
+ * 这里的 defaultThemeConfig 仅作为接口不可用或旧版本数据缺失时的兜底，
+ * 以及后台表单的初始值。组件不要直接读取本文件，统一使用
+ * useSiteConfig()/SiteConfigProvider。
  */
 
-export type ThemeMode = 'light' | 'dark' | 'system';
-export type NavbarMode = 'static' | 'fixed' | 'dynamic';
+import type { ThemeConfig } from '../types';
 
-export interface SiteConfig {
-  title: string;
-  subtitle: string;
-  description: string;
-  themeColor: {
-    hue: number;
-    defaultMode: ThemeMode;
-  };
-  pageWidth: number;
-  navbar: {
-    title: string;
-    logo: string;
-    widthFull: boolean;
-    menuAlign: 'left' | 'center';
-    navbarMode: NavbarMode;
-  };
-  siteStartDate: string;
-  categoryBar: boolean;
-  tagStyle: 'pill' | 'pill-gray' | 'rectangle';
-  foldArticle: boolean;
-  postListLayout: {
-    defaultMode: 'list' | 'grid';
-    mobileDefaultMode: 'list' | 'grid';
-    coverPosition: 'left' | 'right';
-    descriptionLines: number;
-    showStatsIcons: boolean;
-    tagsPosition: 'meta' | 'bottom';
-    tagsBottomStyle: 'chip' | 'text';
-    meta: {
-      showPublished: boolean;
-      showCategory: boolean;
-      showTags: boolean;
-      tagCount: number;
-    };
-    stats: {
-      showPublished: boolean;
-      showWords: boolean;
-      showReadingTime: boolean;
-    };
-    grid: {
-      columnWidth: number;
-      coverFullWidth: boolean;
-    };
-  };
-  pagination: {
-    postsPerPage: number;
-  };
-  post: {
-    showLastModified: boolean;
-    outdatedThreshold: number;
-    share: boolean;
-    postNavigation: boolean;
-    relatedPosts: boolean;
-  };
-}
+export const defaultSiteName = 'GoPress';
+export const defaultSiteTagline = 'CODE & CURIOSITY';
+export const defaultSiteDescription =
+  '基于 Go、React 与 MySQL 的现代全栈博客，记录代码、系统与工程实践。';
 
-export interface ProfileLink {
-  name: string;
-  icon: 'github' | 'mail' | 'rss' | 'atom' | 'link';
-  url: string;
-  showName?: boolean;
-}
-
-export interface ProfileConfig {
-  avatar: string;
-  name: string;
-  bio: string;
-  links: ProfileLink[];
-}
-
-export interface NavBarLink {
-  name: string;
-  url: string;
-  icon: 'home' | 'article' | 'archive' | 'folder' | 'tag' | 'info' | 'link' | 'github' | 'search';
-  external?: boolean;
-  children?: NavBarLink[];
-}
-
-export interface BannerConfig {
-  mode: 'banner' | 'fullscreen' | 'none';
-  desktop: string[];
-  mobile: string[];
-  dimOpacity: number;
-  homeText: {
-    enable: boolean;
-    title: string;
-    titleSize: string;
-    subtitle: string[];
-    subtitleSize: string;
-    typewriter: {
-      enable: boolean;
-      speed: number;
-      deleteSpeed: number;
-      pauseTime: number;
-    };
-    linksEnable: boolean;
-    links: ProfileLink[];
-  };
-  carousel: {
-    enable: boolean;
-    interval: number;
-    transitionEffect: 'fade' | 'zoom';
-  };
-}
-
-export interface AnnouncementConfig {
-  title: string;
-  content: string;
-  closable: boolean;
-  link: {
-    enable: boolean;
-    text: string;
-    url: string;
-    external: boolean;
-  };
-}
-
-export type WidgetType = 'profile' | 'announcement' | 'categories' | 'tags' | 'stats' | 'siteInfo';
-
-export interface WidgetConfig {
-  type: WidgetType;
-  enable: boolean;
-  showTitle?: boolean;
-  showOnPostPage?: boolean;
-  collapseThreshold?: number;
-}
-
-export interface SidebarConfig {
-  enable: boolean;
-  position: 'left' | 'right' | 'both';
-  tabletSidebar: 'left' | 'right';
-  hideSidebarOnPostPage: boolean;
-  leftComponents: WidgetConfig[];
-  rightComponents: WidgetConfig[];
-  mobileBottomComponents: WidgetConfig[];
-}
-
-export const siteConfig: SiteConfig = {
-  title: 'GoPress',
-  subtitle: 'CODE & CURIOSITY',
-  description:
-    '基于 Go、React 与 MySQL 的现代全栈博客，记录代码、系统与工程实践。',
-  themeColor: {
-    hue: 165,
-    defaultMode: 'system',
+export const defaultThemeConfig: ThemeConfig = {
+  theme_hue: 165,
+  default_mode: 'system',
+  site_start_date: '2025-01-01',
+  navbar_title: '',
+  navbar_logo: '/firefly/logo-light.png',
+  favicon: '/favicon.svg',
+  copyright_name: '',
+  powered_by: 'Powered by GoPress & Firefly',
+  posts_per_page: 8,
+  post_list: {
+    mode: 'list',
+    description_lines: 2,
+    show_cover: true,
+    show_published: true,
+    show_category: true,
+    show_tags: true,
+    tag_count: 3,
+    show_stats: true,
+    show_words: true,
+    show_reading_time: true,
   },
-  pageWidth: 100,
-  navbar: {
-    title: 'Firefly Blog',
-    logo: '/firefly/logo-light.png',
-    widthFull: false,
-    menuAlign: 'center',
-    navbarMode: 'dynamic',
-  },
-  siteStartDate: '2025-01-01',
-  categoryBar: true,
-  tagStyle: 'pill',
-  foldArticle: true,
-  postListLayout: {
-    defaultMode: 'list',
-    mobileDefaultMode: 'grid',
-    coverPosition: 'right',
-    descriptionLines: 2,
-    showStatsIcons: true,
-    tagsPosition: 'bottom',
-    tagsBottomStyle: 'chip',
-    meta: {
-      showPublished: true,
-      showCategory: true,
-      showTags: true,
-      tagCount: 3,
+  category_bar: true,
+  fold_article: true,
+  sidebar_enabled: true,
+  sidebar_position: 'both',
+  hide_sidebar_on_post_page: false,
+  post_navigation: true,
+  related_posts: true,
+  share: true,
+  comments_enabled: true,
+  comments_review: false,
+  about_content: `## 关于这个站点
+
+这是一个使用 Go、React 与 MySQL 构建的全栈博客。公开阅读站点采用 Firefly 主题的视觉语言：横幅壁纸、玻璃拟态导航栏、个人资料侧栏、卡片式文章列表，以及覆盖归档、分类、标签和搜索的完整阅读路径。
+
+## 我在做什么
+
+- 用 Go 构建可维护的后端服务，关注边界、可观测性与失败处理。
+- 把前端当作产品来打磨，重视可访问性、响应式与阅读体验。
+- 持续写作与复盘，让经验可以被检索、被讨论，也被时间检验。
+
+## 联系我
+
+如果你对文章内容有疑问，或者想聊聊工程实践，欢迎通过侧栏或页脚的联系方式与我交流。`,
+  nav_links: [
+    { name: '主页', url: '/', icon: 'home', external: false },
+    {
+      name: '文章',
+      url: '#',
+      icon: 'article',
+      external: false,
+      children: [
+        { name: '归档', url: '/archive', icon: 'archive', external: false },
+        { name: '分类', url: '/categories', icon: 'folder', external: false },
+        { name: '标签', url: '/tags', icon: 'tag', external: false },
+      ],
     },
-    stats: {
-      showPublished: true,
-      showWords: true,
-      showReadingTime: true,
+    {
+      name: '关于',
+      url: '#',
+      icon: 'info',
+      external: false,
+      children: [
+        { name: '关于我', url: '/about', icon: 'info', external: false },
+        { name: '全部文章', url: '/posts', icon: 'article', external: false },
+      ],
     },
-    grid: {
-      columnWidth: 320,
-      coverFullWidth: false,
-    },
-  },
-  pagination: {
-    postsPerPage: 8,
-  },
-  post: {
-    showLastModified: true,
-    outdatedThreshold: 30,
-    share: true,
-    postNavigation: true,
-    relatedPosts: true,
-  },
-};
-
-export const profileConfig: ProfileConfig = {
-  avatar: '/firefly/avatar.avif',
-  name: 'XiaYe',
-  bio: "Hello, I'm XiaYe.",
-  links: [
-    { name: 'GitHub', icon: 'github', url: 'https://github.com/CuteLeaf' },
-    { name: 'Email', icon: 'mail', url: 'mailto:xiaye@msn.com' },
-    { name: 'RSS', icon: 'rss', url: '/archive' },
   ],
-};
-
-export const navBarConfig: NavBarLink[] = [
-  { name: '主页', url: '/', icon: 'home' },
-  {
-    name: '文章',
-    url: '#',
-    icon: 'article',
-    children: [
-      { name: '归档', url: '/archive', icon: 'archive' },
-      { name: '分类', url: '/categories', icon: 'folder' },
-      { name: '标签', url: '/tags', icon: 'tag' },
-    ],
-  },
-  {
-    name: '关于',
-    url: '#',
-    icon: 'info',
-    children: [
-      { name: '关于我', url: '/about', icon: 'info' },
-      { name: '全部文章', url: '/posts', icon: 'article' },
-    ],
-  },
-  {
-    name: '链接',
-    url: '#',
-    icon: 'link',
-    children: [
-      {
-        name: 'GitHub',
-        url: 'https://github.com/CuteLeaf/Firefly',
-        icon: 'github',
-        external: true,
-      },
-      {
-        name: 'Firefly 主题',
-        url: 'https://github.com/CuteLeaf/Firefly',
-        icon: 'link',
-        external: true,
-      },
-    ],
-  },
-];
-
-export const bannerConfig: BannerConfig = {
-  mode: 'banner',
-  desktop: [
-    '/firefly/wallpaper/d1.avif',
-    '/firefly/wallpaper/d2.avif',
-    '/firefly/wallpaper/d3.avif',
-    '/firefly/wallpaper/d4.avif',
-    '/firefly/wallpaper/d5.avif',
-    '/firefly/wallpaper/d6.avif',
+  social_links: [
+    { name: 'Email', icon: 'mail', url: 'mailto:', show_name: false },
+    { name: 'RSS', icon: 'rss', url: '/archive', show_name: false },
   ],
-  mobile: [
-    '/firefly/mobile/m1.avif',
-    '/firefly/mobile/m2.avif',
-    '/firefly/mobile/m3.avif',
-    '/firefly/mobile/m4.avif',
-    '/firefly/mobile/m5.avif',
-    '/firefly/mobile/m6.avif',
-  ],
-  dimOpacity: 0.2,
-  homeText: {
+  banner: {
     enable: true,
-    title: 'Lovely firefly!',
-    titleSize: '4.5rem',
-    subtitle: [
-      'In Reddened Chrysalis, I Once Rest',
-      'From Shattered Sky, I Free Fall',
-      'Amidst Silenced Stars, I Deep Sleep',
-      'Upon Lighted Fyrefly, I Soon Gaze',
-      'From Undreamt Night, I Thence Shine',
-      'In Finalized Morrow, I Full Bloom',
+    mode: 'banner',
+    desktop: [
+      '/firefly/wallpaper/d1.avif',
+      '/firefly/wallpaper/d2.avif',
+      '/firefly/wallpaper/d3.avif',
+      '/firefly/wallpaper/d4.avif',
+      '/firefly/wallpaper/d5.avif',
+      '/firefly/wallpaper/d6.avif',
     ],
-    subtitleSize: '1.5rem',
-    typewriter: {
-      enable: true,
-      speed: 100,
-      deleteSpeed: 50,
-      pauseTime: 2000,
-    },
-    linksEnable: true,
-    links: [
-      {
-        name: 'GitHub',
-        icon: 'github',
-        url: 'https://github.com/CuteLeaf/Firefly',
-        showName: true,
-      },
-      { name: 'Email', icon: 'mail', url: 'mailto:xiaye@msn.com' },
-      { name: 'RSS', icon: 'rss', url: '/archive' },
+    mobile: [
+      '/firefly/mobile/m1.avif',
+      '/firefly/mobile/m2.avif',
+      '/firefly/mobile/m3.avif',
+      '/firefly/mobile/m4.avif',
+      '/firefly/mobile/m5.avif',
+      '/firefly/mobile/m6.avif',
     ],
-  },
-  carousel: {
-    enable: true,
+    dim_opacity: 0.2,
+    title: '',
+    subtitles: ['记录代码、系统与工程实践', '保持好奇，持续构建', '把经验写下来，让时间检验'],
+    typewriter: true,
     interval: 6000,
-    transitionEffect: 'zoom',
+    transition: 'zoom',
   },
-};
-
-export const announcementConfig: AnnouncementConfig = {
-  title: '',
-  content: '欢迎来到我的博客！这是一则示例公告。',
-  closable: true,
-  link: {
-    enable: true,
-    text: '了解更多',
-    url: '/about',
+  announcement: {
+    enable: false,
+    title: '',
+    content: '',
+    closable: true,
+    link_enabled: false,
+    link_text: '了解更多',
+    link_url: '/about',
     external: false,
   },
-};
-
-export const sidebarLayoutConfig: SidebarConfig = {
-  enable: true,
-  position: 'both',
-  tabletSidebar: 'left',
-  hideSidebarOnPostPage: false,
-  leftComponents: [
-    { type: 'profile', enable: true, showOnPostPage: true },
-    { type: 'announcement', enable: true, showOnPostPage: true },
-    { type: 'categories', enable: true, showOnPostPage: true, collapseThreshold: 5 },
-    { type: 'tags', enable: true, showOnPostPage: true, collapseThreshold: 10 },
-  ],
-  rightComponents: [
-    { type: 'stats', enable: true, showOnPostPage: false },
-    { type: 'siteInfo', enable: true, showOnPostPage: false },
-  ],
-  mobileBottomComponents: [
-    { type: 'profile', enable: true, showOnPostPage: true },
-    { type: 'announcement', enable: true, showOnPostPage: true },
-    { type: 'categories', enable: true, showOnPostPage: true, collapseThreshold: 5 },
-    { type: 'tags', enable: true, showOnPostPage: true, collapseThreshold: 10 },
-    { type: 'stats', enable: true, showOnPostPage: true },
-  ],
-};
-
-export const footerConfig = {
-  copyrightName: 'Firefly',
-  poweredBy: 'Powered by GoPress & Firefly',
+  sidebar: {
+    left: [
+      { type: 'profile', enable: true, collapse_threshold: 0, hide_on_post_page: false },
+      { type: 'announcement', enable: true, collapse_threshold: 0, hide_on_post_page: false },
+      { type: 'categories', enable: true, collapse_threshold: 5, hide_on_post_page: false },
+      { type: 'tags', enable: true, collapse_threshold: 10, hide_on_post_page: false },
+    ],
+    right: [
+      { type: 'stats', enable: true, collapse_threshold: 0, hide_on_post_page: false },
+      { type: 'site_info', enable: true, collapse_threshold: 0, hide_on_post_page: false },
+    ],
+    mobile: [
+      { type: 'profile', enable: true, collapse_threshold: 0, hide_on_post_page: false },
+      { type: 'announcement', enable: true, collapse_threshold: 0, hide_on_post_page: false },
+      { type: 'categories', enable: true, collapse_threshold: 5, hide_on_post_page: false },
+      { type: 'tags', enable: true, collapse_threshold: 10, hide_on_post_page: false },
+      { type: 'stats', enable: true, collapse_threshold: 0, hide_on_post_page: false },
+    ],
+  },
 };

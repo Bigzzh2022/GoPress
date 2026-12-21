@@ -2112,6 +2112,15 @@ body.firefly-body {
 .ff-about-body li::marker {
   color: var(--primary);
 }
+.ff-post-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  color: var(--text-50);
+  font-size: 0.8rem;
+}
 
 /* ============================ 页脚 ============================ */
 .ff-footer {

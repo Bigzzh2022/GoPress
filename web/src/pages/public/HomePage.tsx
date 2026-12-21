@@ -6,15 +6,17 @@ import { useDocumentTitle } from '../../app/hooks';
 import { FireflyPostCard } from '../../components/firefly/PostCard';
 import { FfPagination } from '../../components/firefly/Pagination';
 import { FfEmpty, FfError, FfLoading } from '../../components/firefly/States';
-import { siteConfig } from '../../config/firefly';
+import { useSiteConfig } from '../../config/site-context';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 export default function HomePage() {
   useDocumentTitle('');
   const [searchParams, setSearchParams] = useSearchParams();
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
+  const { theme } = useSiteConfig();
   const isMobile = useMediaQuery('(max-width: 767px)');
-  const pageSize = siteConfig.pagination.postsPerPage;
+  const pageSize = theme.posts_per_page;
+  const grid = isMobile || theme.post_list.mode === 'grid';
 
   const postsQuery = useQuery({
     queryKey: ['public', 'posts', { page, page_size: pageSize }],
@@ -40,7 +42,7 @@ export default function HomePage() {
       )}
       {!!postsQuery.data?.items.length && (
         <>
-          <div className={`ff-post-list${isMobile ? ' is-grid' : ''}`}>
+          <div className={`ff-post-list${grid ? ' is-grid' : ''}`}>
             {postsQuery.data.items.map((post) => (
               <FireflyPostCard key={post.id} post={post} />
             ))}

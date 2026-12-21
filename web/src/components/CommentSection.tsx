@@ -4,6 +4,7 @@ import { MessageSquare, Reply, Send, X } from 'lucide-react';
 import dayjs from 'dayjs';
 import { blogApi } from '../api/blog';
 import { getErrorMessage } from '../api/client';
+import { useSiteConfig } from '../config/site-context';
 import type { CommentItem, CommentPayload } from '../types';
 
 const IDENTITY_KEY = 'gopress:comment-identity';
@@ -56,6 +57,7 @@ function CommentNode({ comment, depth, onReply, replyingId }: { comment: Comment
 }
 
 export function CommentSection({ slug }: { slug: string }) {
+  const { theme } = useSiteConfig();
   const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [replyTo, setReplyTo] = useState<CommentItem | null>(null);
@@ -81,7 +83,7 @@ export function CommentSection({ slug }: { slug: string }) {
       }
       setForm((current) => ({ ...current, content: '' }));
       setReplyTo(null);
-      setNotice('评论已发布。');
+      setNotice(theme.comments_review ? '评论已提交，审核通过后会显示。' : '评论已发布。');
       if (!payload.parent_id) setPage(1);
       await queryClient.invalidateQueries({ queryKey: ['public', 'comments', slug] });
     },
@@ -140,7 +142,7 @@ export function CommentSection({ slug }: { slug: string }) {
             <p className="eyebrow">DISCUSSION</p>
             <h2><MessageSquare size={26} aria-hidden="true" /> 评论 <small>{data?.comment_count ?? 0}</small></h2>
           </div>
-          <span>无需审核，发布后即时显示</span>
+          <span>{theme.comments_review ? '评论需审核后显示' : '无需审核，发布后即时显示'}</span>
         </div>
 
         <form className="comment-form" ref={formRef} onSubmit={submit} noValidate>

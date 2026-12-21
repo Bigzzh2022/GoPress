@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Outlet, useLocation } from 'react-router-dom';
-import { bannerConfig, sidebarLayoutConfig } from '../config/firefly';
+import { blogApi } from '../api/blog';
+import { defaultSiteDescription } from '../config/firefly';
+import { SiteConfigProvider, resolveTheme } from '../config/site-context';
 import { useFireflyTheme } from '../hooks/useFireflyTheme';
 import { BackToTop } from '../components/firefly/BackToTop';
 import { Banner } from '../components/firefly/Banner';
@@ -23,32 +26,52 @@ const pageTitles: Record<string, string> = {
   '/about': '关于我',
 };
 
+const staleTime = 5 * 60 * 1000;
+
 export function PublicLayout() {
   const location = useLocation();
-  const { resolved, toggle } = useFireflyTheme();
+  const settingsQuery = useQuery({
+    queryKey: ['public', 'settings'],
+    queryFn: blogApi.settings,
+    staleTime,
+  });
+  const profileQuery = useQuery({
+    queryKey: ['public', 'profile'],
+    queryFn: blogApi.profile,
+    staleTime,
+  });
+  const settings = settingsQuery.data;
+  const theme = resolveTheme(settings?.theme);
+  const { resolved, toggle } = useFireflyTheme(theme);
   const [hero, setHero] = useState<PageHero | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
 
   const isHome = location.pathname === '/';
   const isPost = /^\/posts\/[^/]+$/.test(location.pathname);
   const showCategoryBar =
-    sidebarLayoutConfig.enable
+    theme.category_bar
     && ['/', '/posts', '/archive'].includes(location.pathname);
-  const sidebarEnabled = sidebarLayoutConfig.enable;
+  const sidebarEnabled = theme.sidebar_enabled;
   const showLeft =
     sidebarEnabled
-    && sidebarLayoutConfig.position !== 'right'
-    && (!isPost || !sidebarLayoutConfig.hideSidebarOnPostPage);
+    && theme.sidebar_position !== 'right'
+    && (!isPost || !theme.hide_sidebar_on_post_page);
   const showRight =
     sidebarEnabled
-    && sidebarLayoutConfig.position !== 'left'
+    && theme.sidebar_position !== 'left'
     && !isPost
-    && (!isPost || !sidebarLayoutConfig.hideSidebarOnPostPage);
+    && (!isPost || !theme.hide_sidebar_on_post_page);
 
   useEffect(() => {
     document.body.classList.add('firefly-body');
     return () => document.body.classList.remove('firefly-body');
   }, []);
+
+  useEffect(() => {
+    const description = settings?.site_description || defaultSiteDescription;
+    document.querySelector('meta[name="description"]')?.setAttribute('content', description);
+    document.querySelector('link[rel="icon"]')?.setAttribute('href', theme.favicon || '/favicon.svg');
+  }, [settings?.site_description, theme.favicon]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -66,12 +89,12 @@ export function PublicLayout() {
   }, []);
 
   const banner = useMemo(() => {
-    if (bannerConfig.mode === 'none') return null;
+    if (!theme.banner.enable || theme.banner.mode === 'none') return null;
     if (isHome) return <Banner variant="home" />;
     if (isPost && hero?.meta) return <Banner variant="post" meta={hero.meta} />;
     const title = hero?.pageTitle || (isPost ? '文章' : pageTitles[location.pathname] || '页面未找到');
     return <Banner variant="page" pageTitle={title} />;
-  }, [isHome, isPost, hero, location.pathname]);
+  }, [isHome, isPost, hero, location.pathname, theme.banner.enable, theme.banner.mode]);
 
   const gridClass = [
     'ff-main-grid',
@@ -82,42 +105,47 @@ export function PublicLayout() {
     .join(' ');
 
   return (
-    <PageHeroContext.Provider value={{ hero, setHero }}>
-      <div className={`firefly-app${isHome ? ' is-home' : ''}${isPost ? ' is-post' : ''}`}>
-        <a className="ff-skip-link" href="#main-content">跳到正文</a>
-        <Navbar
-          resolvedTheme={resolved}
-          onToggleTheme={toggle}
-          onSearch={() => setSearchOpen(true)}
-        />
-        {banner}
-        <div className={`ff-page-shell${isHome ? ' is-home' : ''}`}>
-          <div className="ff-container">
-            {showCategoryBar && <CategoryBar />}
-            <div className={gridClass}>
-              {showLeft && (
-                <aside className="ff-sidebar ff-sidebar-left">
-                  <SidebarColumn side="left" isPostPage={isPost} />
-                </aside>
-              )}
-              <main id="main-content" className="ff-content-column">
-                <Outlet />
-              </main>
-              {showRight && (
-                <aside className="ff-sidebar ff-sidebar-right">
-                  <SidebarColumn side="right" isPostPage={isPost} />
-                </aside>
-              )}
+    <SiteConfigProvider settings={settings} profile={profileQuery.data}>
+      <PageHeroContext.Provider value={{ hero, setHero }}>
+        <div
+          className={`firefly-app${isHome ? ' is-home' : ''}${isPost ? ' is-post' : ''}`}
+          style={{ ['--hue' as string]: theme.theme_hue }}
+        >
+          <a className="ff-skip-link" href="#main-content">跳到正文</a>
+          <Navbar
+            resolvedTheme={resolved}
+            onToggleTheme={toggle}
+            onSearch={() => setSearchOpen(true)}
+          />
+          {banner}
+          <div className={`ff-page-shell${isHome ? ' is-home' : ''}`}>
+            <div className="ff-container">
+              {showCategoryBar && <CategoryBar />}
+              <div className={gridClass}>
+                {showLeft && (
+                  <aside className="ff-sidebar ff-sidebar-left">
+                    <SidebarColumn side="left" isPostPage={isPost} />
+                  </aside>
+                )}
+                <main id="main-content" className="ff-content-column">
+                  <Outlet />
+                </main>
+                {showRight && (
+                  <aside className="ff-sidebar ff-sidebar-right">
+                    <SidebarColumn side="right" isPostPage={isPost} />
+                  </aside>
+                )}
+              </div>
+              <div className="ff-mobile-widgets">
+                <SidebarColumn side="mobile" isPostPage={isPost} />
+              </div>
+              <Footer />
             </div>
-            <div className="ff-mobile-widgets">
-              <SidebarColumn side="mobile" isPostPage={isPost} />
-            </div>
-            <Footer />
           </div>
+          <BackToTop />
+          <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
         </div>
-        <BackToTop />
-        <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
-      </div>
-    </PageHeroContext.Provider>
+      </PageHeroContext.Provider>
+    </SiteConfigProvider>
   );
 }

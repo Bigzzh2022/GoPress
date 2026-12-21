@@ -8,6 +8,7 @@ import { FfPagination } from '../../components/firefly/Pagination';
 import { FireflyPostCard } from '../../components/firefly/PostCard';
 import { FfEmpty, FfError, FfLoading } from '../../components/firefly/States';
 import { FfIcon } from '../../components/firefly/Icon';
+import { useSiteConfig } from '../../config/site-context';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 export default function PostsPage() {
@@ -18,15 +19,18 @@ export default function PostsPage() {
   const tag = searchParams.get('tag') || '';
   const page = Math.max(1, Number(searchParams.get('page')) || 1);
   const [searchInput, setSearchInput] = useState(keyword);
+  const { theme } = useSiteConfig();
   const isMobile = useMediaQuery('(max-width: 767px)');
+  const pageSize = theme.posts_per_page;
+  const grid = isMobile || theme.post_list.mode === 'grid';
 
   useEffect(() => setSearchInput(keyword), [keyword]);
 
   const categoriesQuery = useQuery({ queryKey: ['public', 'categories'], queryFn: blogApi.categories });
   const tagsQuery = useQuery({ queryKey: ['public', 'tags'], queryFn: blogApi.tags });
   const postsQuery = useQuery({
-    queryKey: ['public', 'posts', { page, page_size: 6, keyword, category, tag }],
-    queryFn: () => blogApi.posts({ page, page_size: 6, keyword, category, tag }),
+    queryKey: ['public', 'posts', { page, page_size: pageSize, keyword, category, tag }],
+    queryFn: () => blogApi.posts({ page, page_size: pageSize, keyword, category, tag }),
   });
 
   const updateFilters = (changes: Record<string, string>) => {
@@ -135,7 +139,7 @@ export default function PostsPage() {
       )}
       {!!postsQuery.data?.items.length && (
         <>
-          <div className={`ff-post-list${isMobile ? ' is-grid' : ''}`}>
+          <div className={`ff-post-list${grid ? ' is-grid' : ''}`}>
             {postsQuery.data.items.map((post) => (
               <FireflyPostCard key={post.id} post={post} />
             ))}

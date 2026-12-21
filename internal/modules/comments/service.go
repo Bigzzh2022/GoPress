@@ -16,11 +16,13 @@ import (
 )
 
 var (
-	ErrPostNotFound    = errors.New("post not found")
-	ErrParentNotFound  = errors.New("parent comment not found")
-	ErrCommentNotFound = errors.New("comment not found")
-	qqPattern          = regexp.MustCompile(`^[1-9][0-9]{4,11}$`)
-	qqEmailDomains     = map[string]struct{}{
+	ErrPostNotFound     = errors.New("post not found")
+	ErrParentNotFound   = errors.New("parent comment not found")
+	ErrCommentNotFound  = errors.New("comment not found")
+	ErrCommentsDisabled = errors.New("comments are disabled")
+	ErrInvalidStatus    = errors.New("invalid comment status")
+	qqPattern           = regexp.MustCompile(`^[1-9][0-9]{4,11}$`)
+	qqEmailDomains      = map[string]struct{}{
 		"qq.com": {}, "vip.qq.com": {}, "foxmail.com": {},
 	}
 )
@@ -67,6 +69,16 @@ type AdminListParams struct {
 	PageSize int
 	Keyword  string
 	PostID   *uint
+	Status   string
+}
+
+func (s *Service) themeSettings(ctx context.Context) model.ThemeConfig {
+	var raw string
+	if err := s.db.WithContext(ctx).Model(&model.SiteSetting{}).
+		Where("id = ?", 1).Pluck("theme_config", &raw).Error; err != nil {
+		return model.DefaultThemeConfig()
+	}
+	return model.ParseThemeConfig(raw)
 }
 
 func (s *Service) publishedPost(ctx context.Context, slug string) (model.Post, error) {
@@ -95,16 +107,19 @@ func (s *Service) List(ctx context.Context, slug string, params ListParams) (Lis
 
 	var rootTotal int64
 	if err := s.db.WithContext(ctx).Model(&model.Comment{}).
-		Where("post_id = ? AND parent_id IS NULL", post.ID).Count(&rootTotal).Error; err != nil {
+		Where("post_id = ? AND parent_id IS NULL AND status = ?", post.ID, model.CommentStatusApproved).
+		Count(&rootTotal).Error; err != nil {
 		return ListResult{}, err
 	}
 	var commentCount int64
 	if err := s.db.WithContext(ctx).Model(&model.Comment{}).
-		Where("post_id = ?", post.ID).Count(&commentCount).Error; err != nil {
+		Where("post_id = ? AND status = ?", post.ID, model.CommentStatusApproved).
+		Count(&commentCount).Error; err != nil {
 		return ListResult{}, err
 	}
 	roots := make([]model.Comment, 0, params.PageSize)
-	if err := s.db.WithContext(ctx).Where("post_id = ? AND parent_id IS NULL", post.ID).
+	if err := s.db.WithContext(ctx).
+		Where("post_id = ? AND parent_id IS NULL AND status = ?", post.ID, model.CommentStatusApproved).
 		Order("created_at DESC").Order("id DESC").
 		Offset((params.Page - 1) * params.PageSize).Limit(params.PageSize).Find(&roots).Error; err != nil {
 		return ListResult{}, err
@@ -115,7 +130,8 @@ func (s *Service) List(ctx context.Context, slug string, params ListParams) (Lis
 		for _, root := range roots {
 			rootIDs = append(rootIDs, root.ID)
 		}
-		if err := s.db.WithContext(ctx).Where("post_id = ? AND root_id IN ?", post.ID, rootIDs).
+		if err := s.db.WithContext(ctx).
+			Where("post_id = ? AND root_id IN ? AND status = ?", post.ID, rootIDs, model.CommentStatusApproved).
 			Order("created_at ASC").Order("id ASC").Find(&replies).Error; err != nil {
 			return ListResult{}, err
 		}
@@ -131,6 +147,10 @@ func (s *Service) List(ctx context.Context, slug string, params ListParams) (Lis
 }
 
 func (s *Service) Create(ctx context.Context, slug string, input CreateInput) (model.CommentDTO, error) {
+	theme := s.themeSettings(ctx)
+	if !theme.CommentsEnabled {
+		return model.CommentDTO{}, ErrCommentsDisabled
+	}
 	post, err := s.publishedPost(ctx, slug)
 	if err != nil {
 		return model.CommentDTO{}, err
@@ -140,9 +160,13 @@ func (s *Service) Create(ctx context.Context, slug string, input CreateInput) (m
 		return model.CommentDTO{}, err
 	}
 
+	status := model.CommentStatusApproved
+	if theme.CommentsReview {
+		status = model.CommentStatusPending
+	}
 	comment := model.Comment{
 		PostID: post.ID, Nickname: input.Nickname, Email: input.Email,
-		QQ: input.QQ, Content: input.Content,
+		QQ: input.QQ, Content: input.Content, Status: status,
 	}
 	if input.ParentID != nil {
 		if *input.ParentID == 0 {
@@ -187,6 +211,9 @@ func (s *Service) AdminList(ctx context.Context, params AdminListParams) ([]mode
 		if params.PostID != nil {
 			query = query.Where("comments.post_id = ?", *params.PostID)
 		}
+		if params.Status == model.CommentStatusPending || params.Status == model.CommentStatusApproved {
+			query = query.Where("comments.status = ?", params.Status)
+		}
 		return query
 	}
 	var total int64
@@ -205,6 +232,7 @@ func (s *Service) AdminList(ctx context.Context, params AdminListParams) ([]mode
 		Email          string
 		QQ             string
 		Content        string
+		Status         string
 		CreatedAt      time.Time
 	}
 	rows := make([]adminRow, 0, params.PageSize)
@@ -213,7 +241,7 @@ func (s *Service) AdminList(ctx context.Context, params AdminListParams) ([]mode
 		Joins("LEFT JOIN comments AS parent ON parent.id = comments.parent_id")).
 		Select(`comments.id, comments.post_id, posts.title AS post_title, posts.slug AS post_slug,
 			comments.parent_id, COALESCE(parent.nickname, '') AS parent_nickname,
-			comments.nickname, comments.email, comments.qq, comments.content, comments.created_at`).
+			comments.nickname, comments.email, comments.qq, comments.content, comments.status, comments.created_at`).
 		Order("comments.created_at DESC").Order("comments.id DESC").
 		Offset((params.Page - 1) * params.PageSize).Limit(params.PageSize).Scan(&rows).Error
 	if err != nil {
@@ -225,10 +253,27 @@ func (s *Service) AdminList(ctx context.Context, params AdminListParams) ([]mode
 			ID: row.ID, PostID: row.PostID, PostTitle: row.PostTitle, PostSlug: row.PostSlug,
 			ParentID: row.ParentID, ParentNickname: row.ParentNickname,
 			Nickname: row.Nickname, Email: row.Email, QQ: row.QQ,
-			Content: row.Content, CreatedAt: row.CreatedAt,
+			Content: row.Content, Status: row.Status, CreatedAt: row.CreatedAt,
 		})
 	}
 	return items, total, nil
+}
+
+// UpdateStatus lets the administrator approve a pending comment or move an
+// approved one back to the review queue.
+func (s *Service) UpdateStatus(ctx context.Context, id uint, status string) error {
+	if status != model.CommentStatusPending && status != model.CommentStatusApproved {
+		return ErrInvalidStatus
+	}
+	var existing model.Comment
+	if err := s.db.WithContext(ctx).First(&existing, id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrCommentNotFound
+		}
+		return err
+	}
+	return s.db.WithContext(ctx).Model(&model.Comment{}).Where("id = ?", id).
+		Update("status", status).Error
 }
 
 // Delete removes a comment together with every descendant reply so the public

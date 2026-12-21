@@ -126,6 +126,7 @@ func NewRouter(cfg config.Config, db *gorm.DB, publicCache *cache.Cache) *gin.En
 	admin.GET("/settings", settingsHandler.Admin)
 	admin.PUT("/settings", settingsHandler.Update)
 	admin.GET("/comments", commentHandler.AdminList)
+	admin.PATCH("/comments/:id/status", commentHandler.UpdateStatus)
 	admin.DELETE("/comments/:id", commentHandler.Delete)
 	admin.GET("/media", mediaHandler.List)
 	admin.DELETE("/media/:id", mediaHandler.Delete)

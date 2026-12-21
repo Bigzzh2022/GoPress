@@ -9,11 +9,12 @@ export function useDocumentTitle(title: string) {
     staleTime: 5 * 60 * 1000,
   });
   const siteName = settingsQuery.data?.site_name || 'GoPress';
+  const tagline = settingsQuery.data?.site_tagline || 'CODE & CURIOSITY';
   useEffect(() => {
     const previous = document.title;
-    document.title = title ? `${title} · ${siteName}` : `${siteName} · 代码与思考`;
+    document.title = title ? `${title} · ${siteName}` : `${siteName} · ${tagline}`;
     return () => {
       document.title = previous;
     };
-  }, [title, siteName]);
+  }, [title, siteName, tagline]);
 }

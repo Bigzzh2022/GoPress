@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { blogApi } from '../../api/blog';
-import { navBarConfig, siteConfig, type NavBarLink } from '../../config/firefly';
+import { useSiteConfig } from '../../config/site-context';
+import type { ThemeNavLink } from '../../types';
 import { FfIcon, type IconName } from './Icon';
 
 interface NavbarProps {
@@ -11,7 +10,7 @@ interface NavbarProps {
   onSearch: () => void;
 }
 
-function isLinkActive(link: NavBarLink, pathname: string): boolean {
+function isLinkActive(link: ThemeNavLink, pathname: string): boolean {
   if (link.url === '#') {
     return !!link.children?.some((child) => isLinkActive(child, pathname));
   }
@@ -27,13 +26,8 @@ export function Navbar({ resolvedTheme, onToggleTheme, onSearch }: NavbarProps) 
   const lastScroll = useRef(0);
   const hoverTimer = useRef<number | null>(null);
 
-  const settingsQuery = useQuery({
-    queryKey: ['public', 'settings'],
-    queryFn: blogApi.settings,
-    staleTime: 5 * 60 * 1000,
-  });
-  const siteName = settingsQuery.data?.site_name || siteConfig.title;
-  const navbarTitle = siteConfig.navbar.title || siteName;
+  const { theme, siteName, navbarTitle } = useSiteConfig();
+  const navLinks = theme.nav_links;
 
   useEffect(() => {
     setMobileOpen(false);
@@ -83,19 +77,31 @@ export function Navbar({ resolvedTheme, onToggleTheme, onSearch }: NavbarProps) 
         >
           <div className="ff-navbar-inner">
             <Link to="/" className="ff-brand" aria-label={`${siteName} 首页`}>
-              <img src={siteConfig.navbar.logo} alt="" width={28} height={28} />
+              <img src={theme.navbar_logo || '/firefly/logo-light.png'} alt="" width={28} height={28} />
               <span>{navbarTitle}</span>
             </Link>
 
             <nav className="ff-nav-links" aria-label="主导航">
-              {navBarConfig.map((link, index) => {
+              {navLinks.map((link, index) => {
                 const active = isLinkActive(link, location.pathname);
                 if (!link.children?.length) {
-                  return (
+                  const className = `ff-nav-trigger${active ? ' is-active' : ''}`;
+                  return link.external ? (
+                    <a
+                      key={link.name}
+                      className={className}
+                      href={link.url}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      <FfIcon name={link.icon as IconName} size={16} />
+                      {link.name}
+                    </a>
+                  ) : (
                     <NavLink
                       key={link.name}
                       to={link.url}
-                      className={`ff-nav-trigger${active ? ' is-active' : ''}`}
+                      className={className}
                     >
                       <FfIcon name={link.icon as IconName} size={16} />
                       {link.name}
@@ -203,7 +209,7 @@ export function Navbar({ resolvedTheme, onToggleTheme, onSearch }: NavbarProps) 
                 <FfIcon name="close" size={20} />
               </button>
             </div>
-            {navBarConfig.map((link) =>
+            {navLinks.map((link) =>
               link.children?.length ? (
                 <div className="ff-mobile-group" key={link.name}>
                   <div className="ff-mobile-group-title">{link.name}</div>
@@ -231,6 +237,17 @@ export function Navbar({ resolvedTheme, onToggleTheme, onSearch }: NavbarProps) 
                     ),
                   )}
                 </div>
+              ) : link.external ? (
+                <a
+                  key={link.name}
+                  className="ff-mobile-link"
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                >
+                  <FfIcon name={link.icon as IconName} size={17} />
+                  {link.name}
+                </a>
               ) : (
                 <Link
                   key={link.name}

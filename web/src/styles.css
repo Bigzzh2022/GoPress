@@ -622,6 +622,13 @@ button:disabled { cursor: not-allowed; }
 .settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
 .settings-actions { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-top: 4px; }
 .settings-actions > span { color: #a0a5a6; font-size: 9px; }
+.settings-subcard { margin: 14px 0; }
+.settings-subcard .ant-card-head-title { font-size: 13px; }
+.settings-switches { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.settings-repeat-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px dashed #e4e8e5; }
+.settings-repeat-row .ant-form-item { margin-bottom: 6px; }
+.settings-repeat-row .ant-input { min-width: 140px; }
+.settings-repeat-card { margin-bottom: 12px; background: #fbfcfa; }
 
 /* Login */
 .login-page { display: grid; grid-template-columns: minmax(390px, .9fr) minmax(520px, 1.1fr); min-height: 100vh; background: #fff; }

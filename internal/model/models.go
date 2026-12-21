@@ -71,6 +71,7 @@ type SiteSetting struct {
 	SiteDescription string    `gorm:"type:text" json:"-"`
 	FooterText      string    `gorm:"size:255" json:"-"`
 	ContactEmail    string    `gorm:"size:191" json:"-"`
+	ThemeConfig     string    `gorm:"type:longtext" json:"-"`
 	CreatedAt       time.Time `json:"-"`
 	UpdatedAt       time.Time `json:"-"`
 }
@@ -87,6 +88,11 @@ type Media struct {
 	CreatedAt    time.Time `gorm:"index" json:"-"`
 }
 
+const (
+	CommentStatusPending  = "pending"
+	CommentStatusApproved = "approved"
+)
+
 // Comment is a public article comment. Email and QQ are never serialized to
 // anonymous readers; only an avatar URL derived from the QQ number is exposed.
 type Comment struct {
@@ -98,6 +104,7 @@ type Comment struct {
 	Email     string    `gorm:"size:191;not null" json:"-"`
 	QQ        string    `gorm:"size:20" json:"-"`
 	Content   string    `gorm:"type:text;not null" json:"-"`
+	Status    string    `gorm:"size:20;not null;default:approved;index" json:"-"`
 	CreatedAt time.Time `gorm:"index" json:"-"`
 }
 
