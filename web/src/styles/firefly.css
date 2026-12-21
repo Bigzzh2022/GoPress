@@ -716,6 +716,7 @@ body.firefly-body {
   gap: 1rem;
 }
 .ff-post-card {
+  position: relative;
   display: flex;
   flex-direction: column-reverse;
   width: 100%;
