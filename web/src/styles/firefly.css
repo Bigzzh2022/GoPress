@@ -2267,6 +2267,61 @@ body.firefly-body {
   padding: 0.5rem 1.4rem 1.2rem;
 }
 
+.ff-not-found {
+  display: grid;
+  gap: 0.7rem;
+  place-items: start;
+  padding: 3rem 2.5rem;
+}
+.ff-not-found .not-found-number {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--primary);
+  font-size: 4rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.ff-not-found .not-found-number span {
+  display: inline-grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--btn-regular-bg);
+}
+.ff-not-found .not-found-number svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.ff-not-found .eyebrow {
+  margin: 0;
+  color: var(--text-30);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+.ff-not-found h1 {
+  color: var(--text-90);
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+.ff-not-found > p {
+  color: var(--text-50);
+  font-size: 0.9rem;
+  line-height: 1.8;
+}
+.ff-not-found .button-dark {
+  margin-top: 0.4rem;
+  padding: 0.7rem 1.2rem;
+  border-radius: 0.6rem;
+  color: #fff;
+  background: var(--primary);
+}
+.ff-not-found .button-dark:hover {
+  background: var(--primary-strong);
+}
+
 /* ============================ 动效 ============================ */
 @keyframes ff-fade-in {
   from {
