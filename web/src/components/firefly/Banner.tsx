@@ -11,6 +11,7 @@ export interface BannerMeta {
   published?: string | null;
   words?: number;
   minutes?: number;
+  image?: string;
 }
 
 interface BannerProps {

@@ -16,6 +16,7 @@ import {
 } from '../components/firefly/PageHeroContext';
 import { SearchOverlay } from '../components/firefly/SearchOverlay';
 import { SidebarColumn } from '../components/firefly/Sidebar';
+import { applyPageMeta } from '../utils/seo';
 
 const pageTitles: Record<string, string> = {
   '/posts': '文章列表',
@@ -67,10 +68,37 @@ export function PublicLayout() {
   }, []);
 
   useEffect(() => {
-    const description = settings?.site_description || defaultSiteDescription;
-    document.querySelector('meta[name="description"]')?.setAttribute('content', description);
     document.querySelector('link[rel="icon"]')?.setAttribute('href', theme.favicon || '/favicon.svg');
-  }, [settings?.site_description, theme.favicon]);
+  }, [theme.favicon]);
+
+  useEffect(() => {
+    const description = settings?.site_description || defaultSiteDescription;
+    const title = isPost
+      ? hero?.meta?.title
+      : isHome
+        ? settings?.site_name || 'GoPress'
+        : pageTitles[location.pathname] || '页面未找到';
+    const image = isPost
+      ? hero?.meta?.image
+      : theme.banner.desktop[0] || theme.banner.mobile[0];
+    applyPageMeta({
+      title,
+      description,
+      image,
+      url: window.location.href,
+      type: isPost ? 'article' : 'website',
+    });
+  }, [
+    settings?.site_description,
+    settings?.site_name,
+    theme.banner.desktop,
+    theme.banner.mobile,
+    isPost,
+    isHome,
+    location.pathname,
+    hero?.meta?.title,
+    hero?.meta?.image,
+  ]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });

@@ -104,18 +104,20 @@ function ProfileWidget() {
 function AnnouncementWidget() {
   const { theme } = useSiteConfig();
   const announcement = theme.announcement;
-  const [closed, setClosed] = useState(() => {
+  const storageKey = announcementStorageKey(announcement.title || '', announcement.content);
+  const [closedKey, setClosedKey] = useState<string | null>(() => {
     try {
-      return window.localStorage.getItem('firefly-announcement-closed') === '1';
+      return window.localStorage.getItem(storageKey) === '1' ? storageKey : null;
     } catch {
-      return false;
+      return null;
     }
   });
+  const closed = closedKey === storageKey;
   if (!announcement.enable || !announcement.content.trim() || closed) return null;
   const close = () => {
-    setClosed(true);
+    setClosedKey(storageKey);
     try {
-      window.localStorage.setItem('firefly-announcement-closed', '1');
+      window.localStorage.setItem(storageKey, '1');
     } catch {
       // 隐私模式下写入失败时仅关闭当前会话。
     }

@@ -166,7 +166,7 @@ func DefaultThemeConfig() ThemeConfig {
 		},
 		SocialLinks: []ThemeSocialLink{
 			{Name: "Email", Icon: "mail", URL: "mailto:"},
-			{Name: "RSS", Icon: "rss", URL: "/archive"},
+			{Name: "RSS", Icon: "rss", URL: "/api/v1/feed.xml"},
 		},
 		Banner: ThemeBannerConfig{
 			Enable: true,

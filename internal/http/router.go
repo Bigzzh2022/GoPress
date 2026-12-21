@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -78,7 +79,21 @@ func NewRouter(cfg config.Config, db *gorm.DB, publicCache *cache.Cache) *gin.En
 	api.Use(middleware.BodyLimit(maxRequestBodyBytes))
 
 	api.GET("/health", func(c *gin.Context) {
-		response.OK(c, gin.H{"status": "ok"})
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 2*time.Second)
+		defer cancel()
+		status := "ok"
+		code := http.StatusOK
+		if sqlDB, err := db.DB(); err != nil {
+			status, code = "degraded", http.StatusServiceUnavailable
+		} else if err := sqlDB.PingContext(ctx); err != nil {
+			status, code = "degraded", http.StatusServiceUnavailable
+		}
+		if status == "ok" && publicCache != nil && publicCache.Client != nil {
+			if err := publicCache.Client.Ping(ctx).Err(); err != nil {
+				status, code = "degraded", http.StatusServiceUnavailable
+			}
+		}
+		c.JSON(code, gin.H{"data": gin.H{"status": status}})
 	})
 
 	public := api.Group("")
@@ -87,6 +102,7 @@ func NewRouter(cfg config.Config, db *gorm.DB, publicCache *cache.Cache) *gin.En
 	public.GET("/posts/:slug", postHandler.PublicDetail)
 	public.GET("/posts/:slug/related", postHandler.Related)
 	public.GET("/archives", postHandler.PublicArchives)
+	public.GET("/feed.xml", postHandler.PublicFeed)
 	public.GET("/posts/:slug/comments", commentHandler.PublicList)
 	public.POST("/posts/:slug/comments", middleware.Limit(commentLimiter), commentHandler.Create)
 	public.GET("/categories", taxonomyHandler.PublicCategories)
