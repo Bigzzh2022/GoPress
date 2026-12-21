@@ -59,6 +59,31 @@ web/
 
 ## 快速启动
 
+### 一键部署脚本（Linux + IP + HTTP）
+
+适用于全新或已安装 Docker 的 Linux 服务器。脚本会检测并安装依赖、生成 `.env`、构建镜像、启动服务并等待健康检查：
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/Bigzzh2022/GoPress/main/deploy/deploy.sh
+sudo bash deploy.sh
+```
+
+默认行为：
+
+- 部署目录：`/opt/gopress`
+- 访问地址：`http://服务器公网IP:3000`
+- `SEED_DEMO=false`，不写入演示文章
+- 自动生成数据库密码、`JWT_SECRET` 与管理员密码，写入 `/opt/gopress/.env`（权限 `600`）
+- 自动放行本机 `ufw` / `firewalld` 的 3000 端口
+
+可通过环境变量覆盖：
+
+```bash
+sudo APP_DIR=/srv/gopress PUBLIC_PORT=3000 ADMIN_EMAIL=you@example.com bash deploy.sh
+```
+
+脚本可重复执行：已有 `.env` 不会被覆盖，代码会以 `git pull --ff-only` 更新后重建容器。若服务器位于云厂商安全组后，还需在控制台放行对应 TCP 端口。
+
 ### Docker Compose（推荐）
 
 ```bash
