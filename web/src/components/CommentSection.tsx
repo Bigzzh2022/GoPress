@@ -183,7 +183,7 @@ export function CommentSection({ slug }: { slug: string }) {
               <p>{getErrorMessage(commentsQuery.error, '评论加载失败。')}</p>
               <button type="button" className="text-link" onClick={() => commentsQuery.refetch()}>重新加载</button>
             </div>
-          ) : !data?.items.length ? (
+          ) : !data?.items?.length ? (
             <p className="comment-state">还没有评论，来说点什么吧。</p>
           ) : (
             <ol className="comment-list">
