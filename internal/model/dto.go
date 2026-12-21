@@ -104,10 +104,25 @@ type PostSummary struct {
 	UpdatedAt   time.Time     `json:"updated_at"`
 }
 
+// PostLink is the minimal neighbor reference used by post navigation.
+type PostLink struct {
+	Slug  string `json:"slug"`
+	Title string `json:"title"`
+}
+
 type PostDetail struct {
 	PostSummary
-	ContentMD   string `json:"content_md"`
-	ContentHTML string `json:"content_html"`
+	ContentMD   string    `json:"content_md"`
+	ContentHTML string    `json:"content_html"`
+	Prev        *PostLink `json:"prev"`
+	Next        *PostLink `json:"next"`
+}
+
+func ToPostLink(post *Post) *PostLink {
+	if post == nil {
+		return nil
+	}
+	return &PostLink{Slug: post.Slug, Title: post.Title}
 }
 
 // ArchivePost is the lightweight entry used by the archive timeline.
