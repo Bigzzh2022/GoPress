@@ -19,6 +19,7 @@ web/coverage/
 *.log
 *.pid
 /uploads/
+/.uploads/
 .DS_Store
 
 # Editors
