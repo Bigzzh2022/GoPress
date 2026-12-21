@@ -133,7 +133,11 @@ func (s *Service) List(ctx context.Context, params ListParams, publicOnly bool) 
 func (s *Service) Archive(ctx context.Context) ([]model.ArchiveYear, error) {
 	var posts []model.Post
 	err := published(s.db.WithContext(ctx).Model(&model.Post{}), time.Now()).
-		Scopes(withPreloads).
+		Select("id", "slug", "title", "published_at", "category_id").
+		Preload("Category").
+		Preload("Tags", func(db *gorm.DB) *gorm.DB {
+			return db.Order("tags.name ASC")
+		}).
 		Order("posts.published_at DESC").
 		Order("posts.id DESC").
 		Find(&posts).Error
@@ -206,6 +210,41 @@ func (s *Service) PublicDetail(ctx context.Context, slug string) (model.Post, er
 	return post, normalizeNotFound(err)
 }
 
+// Neighbors returns the newer (prev) and older (next) published posts without
+// relying on the first page of the list endpoint.
+func (s *Service) Neighbors(ctx context.Context, post model.Post) (*model.Post, *model.Post, error) {
+	if post.PublishedAt == nil {
+		return nil, nil, nil
+	}
+	now := time.Now()
+	find := func(direction string, order string) (*model.Post, error) {
+		var neighbor model.Post
+		query := published(s.db.WithContext(ctx).Model(&model.Post{}), now).
+			Select("id", "slug", "title", "published_at").
+			Where("(posts.published_at, posts.id) "+direction+" (?, ?)", *post.PublishedAt, post.ID).
+			Order("posts.published_at " + order).
+			Order("posts.id " + order).
+			Limit(1)
+		if err := query.First(&neighbor).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil, nil
+			}
+			return nil, err
+		}
+		return &neighbor, nil
+	}
+
+	prev, err := find(">", "ASC")
+	if err != nil {
+		return nil, nil, err
+	}
+	next, err := find("<", "DESC")
+	if err != nil {
+		return nil, nil, err
+	}
+	return prev, next, nil
+}
+
 func (s *Service) AdminDetail(ctx context.Context, id uint) (model.Post, error) {
 	return s.load(ctx, id)
 }
@@ -245,7 +284,7 @@ func (s *Service) Related(ctx context.Context, slug string) ([]model.Post, error
 
 func (s *Service) Create(ctx context.Context, authorID uint, input CreateInput) (model.Post, error) {
 	title := strings.TrimSpace(input.Title)
-	if title == "" || input.ContentMD == "" {
+	if title == "" || strings.TrimSpace(input.ContentMD) == "" {
 		return model.Post{}, ErrInvalid
 	}
 	slug, err := s.makeSlug(ctx, title, input.Slug, 0)
@@ -335,7 +374,7 @@ func (s *Service) Update(ctx context.Context, id uint, input UpdateInput) (model
 		}
 	}
 	if input.ContentMD != nil {
-		if *input.ContentMD == "" {
+		if strings.TrimSpace(*input.ContentMD) == "" {
 			return model.Post{}, ErrInvalid
 		}
 		post.ContentMD = *input.ContentMD
@@ -542,7 +581,9 @@ func (s *Service) makeSlug(ctx context.Context, title, value string, excludeID u
 	if slug == "" {
 		return "", fmt.Errorf("%w: slug cannot be empty", ErrInvalid)
 	}
-	query := s.db.WithContext(ctx).Model(&model.Post{}).Where("slug = ?", slug)
+	// Include soft-deleted rows: uq_posts_slug still covers recycled posts, so
+	// checking the default scope would pass preflight and then fail on insert.
+	query := s.db.WithContext(ctx).Unscoped().Model(&model.Post{}).Where("slug = ?", slug)
 	if excludeID > 0 {
 		query = query.Where("id <> ?", excludeID)
 	}

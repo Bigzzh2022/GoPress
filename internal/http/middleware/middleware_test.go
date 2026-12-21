@@ -147,3 +147,22 @@ func TestBodyLimitRejectsOversizedPayload(t *testing.T) {
 		t.Fatalf("chunked status = %d, want 413", chunked.Code)
 	}
 }
+
+func TestOriginFromRefererKeepsPort(t *testing.T) {
+	got := originFromReferer("http://210.126.232.155:3000/posts/example?x=1")
+	if want := "http://210.126.232.155:3000"; got != want {
+		t.Fatalf("origin = %q, want %q", got, want)
+	}
+}
+
+func TestCORSMatchesOriginCaseInsensitively(t *testing.T) {
+	router := newTestRouter(CORS([]string{"HTTP://Example.COM:3000"}))
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/read", nil)
+	request.Header.Set("Origin", "http://example.com:3000")
+	router.ServeHTTP(recorder, request)
+	if got := recorder.Header().Get("Access-Control-Allow-Origin"); got != "http://example.com:3000" {
+		t.Fatalf("allow origin = %q", got)
+	}
+}

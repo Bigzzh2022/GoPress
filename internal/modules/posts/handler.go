@@ -93,6 +93,13 @@ func (h *Handler) PublicDetail(c *gin.Context) {
 		return
 	}
 	detail := model.ToPostDetail(post)
+	prev, next, err := h.service.Neighbors(c, post)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+	detail.Prev = model.ToPostLink(prev)
+	detail.Next = model.ToPostLink(next)
 	h.cache.SetJSON(c, key, detail)
 	response.OK(c, detail)
 }
@@ -155,7 +162,7 @@ func (h *Handler) Create(c *gin.Context) {
 		handleError(c, err)
 		return
 	}
-	response.OK(c, model.ToPostDetail(post))
+	response.Created(c, model.ToPostDetail(post))
 }
 
 func (h *Handler) Update(c *gin.Context) {
@@ -313,7 +320,7 @@ func handleError(c *gin.Context, err error) {
 	case errors.Is(err, ErrNotFound):
 		response.Error(c, http.StatusNotFound, response.CodeNotFound, "post not found")
 	case errors.Is(err, ErrConflict):
-		response.Error(c, http.StatusConflict, response.CodeConflict, "post slug already exists")
+		response.Error(c, http.StatusConflict, response.CodeConflict, "post slug already exists, including posts in the recycle bin")
 	case errors.Is(err, ErrInvalidCategory), errors.Is(err, ErrInvalidTags):
 		response.Error(c, http.StatusBadRequest, response.CodeBadRequest, err.Error())
 	case errors.Is(err, ErrNotTrashed):

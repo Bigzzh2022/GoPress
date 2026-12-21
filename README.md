@@ -183,7 +183,7 @@ openssl rand -base64 24   # MYSQL_ROOT_PASSWORD / MYSQL_PASSWORD / ADMIN_PASSWOR
 | `TRUSTED_PROXIES` | 建议 | 允许提供 `X-Forwarded-For` 的反代网段，Compose 默认 `172.16.0.0/12` |
 | `SEED_DEMO` | 建议 | 生产环境设为 `false`，避免写入演示文章 |
 | `REDIS_PASSWORD` | 按需 | **使用内置 Redis 时必须留空**，该服务未配置 `requirepass` |
-| `UPLOAD_MAX_MB` | 按需 | 单文件上传上限，默认 64；需与 Nginx `client_max_body_size` 匹配 |
+| `UPLOAD_MAX_MB` | 按需 | 单文件上传上限，默认 64，最大 1024；Nginx 放行 1024m 上限，API 按该值精确校验 |
 | `GOPRESS_TAG` | 按需 | 镜像标签，默认 `latest`，可固定为 `sha-xxxxxxx` |
 
 > 修改 `ADMIN_PASSWORD` 只影响首次创建管理员。管理员已存在时 `seed` 不会覆盖密码，后续请在后台「个人资料」中修改。
@@ -273,7 +273,7 @@ server {
     ssl_certificate     /etc/letsencrypt/live/blog.example.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/blog.example.com/privkey.pem;
 
-    client_max_body_size 64m;
+    client_max_body_size 1024m; # 与 API 允许的最大 UPLOAD_MAX_MB 对齐
 
     location / {
         proxy_pass http://127.0.0.1:3000;
@@ -369,7 +369,7 @@ docker run --rm \
 | `ADMIN_PASSWORD` 被拒绝 | 少于 12 位、字符类别不足，或使用了仓库中出现过的默认值 |
 | `web` 返回 502 | `api` 尚未健康。执行 `docker compose logs api`，确认 MySQL 连接与迁移是否成功 |
 | 登录后刷新失效 | `CORS_ORIGINS` 与实际访问来源不一致，或 HTTPS 下未设置 `COOKIE_SECURE=true` |
-| 上传大文件失败 | 同时调整 `UPLOAD_MAX_MB` 与 `deploy/nginx.conf` 的 `client_max_body_size` |
+| 上传大文件失败 | API 会按 `UPLOAD_MAX_MB` 精确校验；若使用外部 Nginx 反代，确保 `client_max_body_size` 不小于该值 |
 | Redis 报 `NOAUTH` | 使用内置 Redis 时把 `REDIS_PASSWORD` 留空 |
 | 3000 端口被占用 | 修改 `docker-compose.yml` 中 `web.ports` 的宿主机端口 |
 | 管理员密码忘记 | 后台无法登录时，可在数据库中重置，或清空 `users` 表后重新 `seed`（会丢失管理员关联数据，务必先备份） |
@@ -512,7 +512,7 @@ server {
 
     root /opt/gopress/web/dist;
     index index.html;
-    client_max_body_size 64m;
+    client_max_body_size 1024m; # 与 API 允许的最大 UPLOAD_MAX_MB 对齐
 
     location /api/ {
         proxy_pass http://127.0.0.1:8080;

@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -11,7 +10,7 @@ func CORS(origins []string) gin.HandlerFunc {
 	allowed := make(map[string]struct{}, len(origins))
 	allowAny := false
 	for _, origin := range origins {
-		origin = strings.TrimRight(strings.TrimSpace(origin), "/")
+		origin = normalizeOrigin(origin)
 		if origin == "*" {
 			allowAny = true
 			continue
@@ -21,7 +20,7 @@ func CORS(origins []string) gin.HandlerFunc {
 
 	return func(c *gin.Context) {
 		c.Header("Vary", "Origin")
-		origin := strings.TrimRight(c.GetHeader("Origin"), "/")
+		origin := normalizeOrigin(c.GetHeader("Origin"))
 		if origin != "" {
 			if allowAny {
 				// A wildcard must never be combined with credentials: echoing an

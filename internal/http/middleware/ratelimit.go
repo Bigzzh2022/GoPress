@@ -48,19 +48,24 @@ func NewRateLimiter(client *redis.Client, name string, limit int, window time.Du
 	}
 }
 
+// incrWindow increments the counter and applies the window TTL atomically.
+// A separate INCR + EXPIRE can leave a key without a TTL when the process dies
+// between the two commands, which would throttle that key until Redis restarts.
+var incrWindow = redis.NewScript(`
+local current = redis.call("INCR", KEYS[1])
+if current == 1 then
+  redis.call("PEXPIRE", KEYS[1], ARGV[1])
+end
+return current
+`)
+
 // Allow reports whether the key may proceed and, when throttled, how long the
 // caller should wait before retrying.
 func (l *RateLimiter) Allow(ctx context.Context, key string) (bool, time.Duration) {
 	if l.redis != nil {
 		redisKey := l.redisKey(key)
-		count, err := l.redis.Incr(ctx, redisKey).Result()
+		count, err := incrWindow.Run(ctx, l.redis, []string{redisKey}, l.window.Milliseconds()).Int64()
 		if err == nil {
-			if count == 1 {
-				if expireErr := l.redis.Expire(ctx, redisKey, l.window).Err(); expireErr != nil {
-					_ = l.redis.Del(ctx, redisKey).Err()
-					return l.allowMemory(key)
-				}
-			}
 			if count > int64(l.limit) {
 				ttl, ttlErr := l.redis.TTL(ctx, redisKey).Result()
 				if ttlErr != nil || ttl <= 0 {

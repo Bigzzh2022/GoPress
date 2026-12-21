@@ -14,8 +14,10 @@ type PostFormValues = Omit<PostPayload, 'published_at'> & { published_at?: Dayjs
 
 export default function PostEditorPage() {
   const { id } = useParams();
-  const postId = id ? Number(id) : null;
-  const isEdit = postId !== null && Number.isFinite(postId);
+  const parsedId = id === undefined ? null : Number(id);
+  const postId = parsedId !== null && Number.isInteger(parsedId) && parsedId > 0 ? parsedId : null;
+  const invalidId = id !== undefined && postId === null;
+  const isEdit = postId !== null;
   const navigate = useNavigate();
   const { message } = App.useApp();
   const queryClient = useQueryClient();
@@ -72,6 +74,7 @@ export default function PostEditorPage() {
     published_at: postQuery.data.published_at ? dayjs(postQuery.data.published_at) : null,
   } : undefined;
 
+  if (invalidId) return <Alert type="error" showIcon message="文章 ID 无效" description="请从文章管理列表重新进入编辑页。" action={<Link to="/admin/posts"><Button>返回列表</Button></Link>} />;
   if (isEdit && postQuery.isLoading) return <div className="editor-loading"><Spin size="large" tip="正在载入文章" /></div>;
   if (isEdit && (postQuery.isError || !postQuery.data)) return <Alert type="error" showIcon message="文章加载失败" description={getErrorMessage(postQuery.error)} action={<Button onClick={() => postQuery.refetch()}>重试</Button>} />;
 

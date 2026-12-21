@@ -53,9 +53,16 @@ export interface PostSummary {
   updated_at: string;
 }
 
+export interface PostLink {
+  slug: string;
+  title: string;
+}
+
 export interface PostDetail extends PostSummary {
   content_md: string;
   content_html: string;
+  prev: PostLink | null;
+  next: PostLink | null;
 }
 
 export interface ArchivePost {
