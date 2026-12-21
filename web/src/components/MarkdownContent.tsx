@@ -20,9 +20,9 @@ const components: Components = {
     : <input {...props} type={type} readOnly />,
 };
 
-export function MarkdownContent({ content }: { content: string }) {
+export function MarkdownContent({ content, className = 'article-body' }: { content: string; className?: string }) {
   return (
-    <div className="article-body" data-testid="markdown-content">
+    <div className={className} data-testid="markdown-content">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={[[rehypeHighlight, { detect: false, ignoreMissing: true }]]}

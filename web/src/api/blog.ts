@@ -1,6 +1,7 @@
 import { api } from './client';
 import type {
   ApiResponse,
+  ArchiveYear,
   Category,
   CommentItem,
   CommentList,
@@ -26,6 +27,7 @@ export const blogApi = {
     unwrap(api.get<ApiResponse<PostSummary[]>>(`/posts/${encodeURIComponent(slug)}/related`)),
   categories: () => unwrap(api.get<ApiResponse<Category[]>>('/categories')),
   tags: () => unwrap(api.get<ApiResponse<Tag[]>>('/tags')),
+  archives: () => unwrap(api.get<ApiResponse<ArchiveYear[]>>('/archives')),
   profile: () => unwrap(api.get<ApiResponse<PublicUser>>('/profile')),
   settings: () => unwrap(api.get<ApiResponse<SiteSettings>>('/settings')),
   comments: (slug: string, params?: { page?: number; page_size?: number }) =>

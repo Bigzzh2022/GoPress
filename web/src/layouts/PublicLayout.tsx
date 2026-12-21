@@ -1,83 +1,123 @@
-import { useEffect, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, Menu, Search, X } from 'lucide-react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { blogApi } from '../api/blog';
+import { useEffect, useMemo, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { bannerConfig, sidebarLayoutConfig } from '../config/firefly';
+import { useFireflyTheme } from '../hooks/useFireflyTheme';
+import { BackToTop } from '../components/firefly/BackToTop';
+import { Banner } from '../components/firefly/Banner';
+import { CategoryBar } from '../components/firefly/CategoryBar';
+import { Footer } from '../components/firefly/Footer';
+import { Navbar } from '../components/firefly/Navbar';
+import {
+  PageHeroContext,
+  type PageHero,
+} from '../components/firefly/PageHeroContext';
+import { SearchOverlay } from '../components/firefly/SearchOverlay';
+import { SidebarColumn } from '../components/firefly/Sidebar';
 
-const navItems = [
-  { to: '/', label: '首页', end: true },
-  { to: '/posts', label: '文章' },
-  { to: '/about', label: '关于' },
-];
+const pageTitles: Record<string, string> = {
+  '/posts': '文章列表',
+  '/archive': '归档',
+  '/categories': '分类',
+  '/tags': '标签',
+  '/search': '搜索',
+  '/about': '关于我',
+};
 
 export function PublicLayout() {
-  const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
-  const settingsQuery = useQuery({
-    queryKey: ['public', 'settings'],
-    queryFn: blogApi.settings,
-    staleTime: 5 * 60 * 1000,
-  });
-  const settings = settingsQuery.data;
-  const siteName = settings?.site_name || 'GoPress';
-  const siteTagline = settings?.site_tagline || 'CODE & CURIOSITY';
-  const siteDescription = settings?.site_description || '写清晰的代码，保持诚实的好奇。\n关于 Go、云原生与软件工程的独立记录。';
-  const footerText = settings?.footer_text || 'BUILT WITH GO · DESIGNED FOR READING';
-  const contactEmail = settings?.contact_email || 'hello@gopress.dev';
+  const { resolved, toggle } = useFireflyTheme();
+  const [hero, setHero] = useState<PageHero | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  const isHome = location.pathname === '/';
+  const isPost = /^\/posts\/[^/]+$/.test(location.pathname);
+  const showCategoryBar =
+    sidebarLayoutConfig.enable
+    && ['/', '/posts', '/archive'].includes(location.pathname);
+  const sidebarEnabled = sidebarLayoutConfig.enable;
+  const showLeft =
+    sidebarEnabled
+    && sidebarLayoutConfig.position !== 'right'
+    && (!isPost || !sidebarLayoutConfig.hideSidebarOnPostPage);
+  const showRight =
+    sidebarEnabled
+    && sidebarLayoutConfig.position !== 'left'
+    && !isPost
+    && (!isPost || !sidebarLayoutConfig.hideSidebarOnPostPage);
 
   useEffect(() => {
-    setMenuOpen(false);
+    document.body.classList.add('firefly-body');
+    return () => document.body.classList.remove('firefly-body');
+  }, []);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const banner = useMemo(() => {
+    if (bannerConfig.mode === 'none') return null;
+    if (isHome) return <Banner variant="home" />;
+    if (isPost && hero?.meta) return <Banner variant="post" meta={hero.meta} />;
+    const title = hero?.pageTitle || (isPost ? '文章' : pageTitles[location.pathname] || '页面未找到');
+    return <Banner variant="page" pageTitle={title} />;
+  }, [isHome, isPost, hero, location.pathname]);
+
+  const gridClass = [
+    'ff-main-grid',
+    showLeft ? 'has-left-sidebar' : '',
+    showRight ? 'has-right-sidebar' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <div className="public-shell">
-      <a className="skip-link" href="#main-content">跳到正文</a>
-      <header className="site-header">
-        <div className="site-header-inner">
-          <Link to="/" className="brand" aria-label={`${siteName} 首页`}>
-            <span className="brand-mark">{siteName.slice(0, 1).toUpperCase()}<span /></span>
-            <span className="brand-word">{siteName}<small>{siteTagline}</small></span>
-          </Link>
-          <nav className="desktop-nav" aria-label="主导航">
-            {navItems.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => isActive ? 'active' : ''}>
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="header-actions">
-            <Link to="/posts" className="icon-button" aria-label="搜索文章"><Search size={19} /></Link>
-            <Link to="/posts" className="header-cta">开始阅读 <ArrowUpRight size={16} /></Link>
-            <button className="mobile-menu-button" onClick={() => setMenuOpen((value) => !value)} aria-expanded={menuOpen} aria-controls="mobile-navigation" aria-label={menuOpen ? '关闭导航' : '打开导航'}>
-              {menuOpen ? <X size={22} /> : <Menu size={22} />}
-            </button>
+    <PageHeroContext.Provider value={{ hero, setHero }}>
+      <div className={`firefly-app${isHome ? ' is-home' : ''}${isPost ? ' is-post' : ''}`}>
+        <a className="ff-skip-link" href="#main-content">跳到正文</a>
+        <Navbar
+          resolvedTheme={resolved}
+          onToggleTheme={toggle}
+          onSearch={() => setSearchOpen(true)}
+        />
+        {banner}
+        <div className={`ff-page-shell${isHome ? ' is-home' : ''}`}>
+          <div className="ff-container">
+            {showCategoryBar && <CategoryBar />}
+            <div className={gridClass}>
+              {showLeft && (
+                <aside className="ff-sidebar ff-sidebar-left">
+                  <SidebarColumn side="left" isPostPage={isPost} />
+                </aside>
+              )}
+              <main id="main-content" className="ff-content-column">
+                <Outlet />
+              </main>
+              {showRight && (
+                <aside className="ff-sidebar ff-sidebar-right">
+                  <SidebarColumn side="right" isPostPage={isPost} />
+                </aside>
+              )}
+            </div>
+            <div className="ff-mobile-widgets">
+              <SidebarColumn side="mobile" isPostPage={isPost} />
+            </div>
+            <Footer />
           </div>
         </div>
-        {menuOpen && (
-          <nav id="mobile-navigation" className="mobile-nav" aria-label="移动端导航">
-            {navItems.map((item, index) => (
-              <NavLink key={item.to} to={item.to} end={item.end}>
-                <span>0{index + 1}</span>{item.label}<ArrowUpRight size={18} />
-              </NavLink>
-            ))}
-          </nav>
-        )}
-      </header>
-      <main id="main-content"><Outlet /></main>
-      <footer className="site-footer">
-        <div className="footer-main page-container">
-          <div>
-            <Link to="/" className="brand footer-brand"><span className="brand-mark">{siteName.slice(0, 1).toUpperCase()}<span /></span><span className="brand-word">{siteName}</span></Link>
-            <p>{siteDescription}</p>
-          </div>
-          <div className="footer-links">
-            <div><strong>阅读</strong><Link to="/posts">全部文章</Link><Link to="/posts?category=backend">后端工程</Link><Link to="/about">关于作者</Link></div>
-            <div><strong>连接</strong><a href={`mailto:${contactEmail}`}>邮件联系</a><Link to="/admin/login">内容管理</Link><a href="#main-content">回到顶部</a></div>
-          </div>
-        </div>
-        <div className="footer-bottom page-container"><span>© {new Date().getFullYear()} {siteName}</span><span>{footerText}</span></div>
-      </footer>
-    </div>
+        <BackToTop />
+        <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+      </div>
+    </PageHeroContext.Provider>
   );
 }
