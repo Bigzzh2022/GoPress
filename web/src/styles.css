@@ -394,13 +394,14 @@ button:disabled { cursor: not-allowed; }
 .admin-brand > span, .login-story-brand > span, .login-mobile-brand > span { display: grid; flex-shrink: 0; width: 35px; height: 35px; place-items: center; color: #202521; background: #f4eee4; font-family: Georgia, serif; font-size: 23px; font-weight: 700; }
 .admin-brand > div { font-family: Georgia, serif; font-size: 20px; font-weight: 700; line-height: 1; }
 .admin-brand small { display: block; margin-top: 6px; color: #8c968e; font-family: Inter, sans-serif; font-size: 6px; letter-spacing: .17em; }
-.admin-sider .ant-menu, .admin-mobile-drawer .ant-menu { padding: 14px 10px; border: 0; color: #aab2ab; background: #202521; }
-.admin-sider .ant-menu-item, .admin-mobile-drawer .ant-menu-item { height: 45px; margin: 5px 0; border-radius: 6px; line-height: 45px; }
-.admin-sider .ant-menu-item-selected, .admin-mobile-drawer .ant-menu-item-selected { color: #fff; background: #d95d39; }
+.admin-sider .ant-menu, .admin-mobile-drawer .ant-menu { padding: 14px 10px; border: 0; color: #d7ded7; background: #202521; }
+.admin-sider .ant-menu-item, .admin-mobile-drawer .ant-menu-item { height: 45px; margin: 5px 0; border-radius: 6px; color: #d7ded7 !important; line-height: 45px; }
+.admin-sider .ant-menu-item .anticon, .admin-mobile-drawer .ant-menu-item .anticon { color: inherit; }
+.admin-sider .ant-menu-item-selected, .admin-mobile-drawer .ant-menu-item-selected { color: #fff !important; background: #d95d39 !important; }
 .admin-sider .ant-menu-item:not(.ant-menu-item-selected):hover, .admin-mobile-drawer .ant-menu-item:not(.ant-menu-item-selected):hover { color: #fff !important; background: #30372f !important; }
 .admin-sidebar-note { position: absolute; right: 18px; bottom: 24px; left: 18px; padding: 15px; overflow: hidden; border: 1px solid #3d443c; border-radius: 7px; color: #e5e9e2; background: #292f28; white-space: nowrap; }
 .admin-sidebar-note > span { color: #d98a6e; font-size: 9px; font-weight: 700; letter-spacing: .1em; }
-.admin-sidebar-note p { margin: 7px 0 0; color: #9ba49b; font-size: 10px; }
+.admin-sidebar-note p { margin: 7px 0 0; color: #c3cbc3; font-size: 10px; }
 .admin-header { position: sticky; z-index: 15; top: 0; display: flex; align-items: center; justify-content: space-between; height: 77px; padding: 0 27px; border-bottom: 1px solid #e6e8e9; line-height: normal; }
 .admin-header-left, .admin-header-actions { display: flex; align-items: center; gap: 14px; }
 .admin-header-left > div { display: flex; flex-direction: column; gap: 4px; }
