@@ -2593,3 +2593,34 @@ body.firefly-body {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Markdown 代码块复制按钮 */
+.md-code-block {
+  position: relative;
+}
+
+.md-code-copy {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  z-index: 1;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--deep-text);
+  background: rgba(127, 127, 127, 0.16);
+  border: 0;
+  border-radius: 0.4rem;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+
+.md-code-block:hover .md-code-copy,
+.md-code-copy:focus-visible {
+  opacity: 1;
+}
+
+.md-code-copy:hover {
+  background: rgba(127, 127, 127, 0.28);
+}

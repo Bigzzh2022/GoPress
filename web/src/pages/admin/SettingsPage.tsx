@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   App,
@@ -24,6 +24,7 @@ import {
 import { adminApi } from '../../api/admin';
 import { getErrorMessage } from '../../api/client';
 import { useDocumentTitle } from '../../app/hooks';
+import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import type { SiteSettings, ThemeWidgetType } from '../../types';
 
 const iconOptions = [
@@ -98,6 +99,8 @@ export default function SettingsPage() {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [form] = Form.useForm<SiteSettings>();
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
   const settingsQuery = useQuery({ queryKey: ['admin', 'settings'], queryFn: adminApi.settings });
 
   useEffect(() => {
@@ -108,6 +111,7 @@ export default function SettingsPage() {
     mutationFn: adminApi.updateSettings,
     onSuccess: async (data) => {
       form.setFieldsValue(data);
+      setDirty(false);
       queryClient.setQueryData(['admin', 'settings'], data);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['public', 'settings'] }),
@@ -427,7 +431,7 @@ export default function SettingsPage() {
       <div className="admin-page-heading"><div><p>PUBLIC SITE IDENTITY</p><h1>站点设置</h1><span>公告、导航、横幅、侧边栏、主题色与评论都由这里驱动，保存后立即生效。</span></div></div>
       {settingsQuery.isLoading ? <Card className="settings-card"><Skeleton active paragraph={{ rows: 10 }} /></Card> : (
         <Card className="settings-card">
-          <Form<SiteSettings> form={form} layout="vertical" requiredMark={false} onFinish={(values) => save.mutate(values)}>
+          <Form<SiteSettings> form={form} layout="vertical" requiredMark={false} onValuesChange={() => setDirty(true)} onFinish={(values) => save.mutate(values)}>
             <Tabs
               items={[
                 { key: 'site', label: '站点信息', children: siteTab, forceRender: true },
@@ -438,7 +442,7 @@ export default function SettingsPage() {
               ]}
             />
             <div className="settings-actions">
-              <span>站点名称会同步更新导航栏与浏览器标题；所有配置都会写入公开接口。</span>
+              <span>{dirty ? '有未保存的修改，请点击保存使其生效。' : '站点名称会同步更新导航栏与浏览器标题；所有配置都会写入公开接口。'}</span>
               <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={save.isPending}>保存设置</Button>
             </div>
           </Form>

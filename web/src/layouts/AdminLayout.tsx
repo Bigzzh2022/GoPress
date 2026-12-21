@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Avatar, Dropdown, Drawer, Layout, Menu, Button } from 'antd';
+import { Avatar, Badge, Dropdown, Drawer, Layout, Menu, Button } from 'antd';
 import {
   DashboardOutlined, FileTextOutlined, FolderOutlined, TagsOutlined,
   UserOutlined, MenuFoldOutlined, MenuUnfoldOutlined, LogoutOutlined,
@@ -7,7 +7,8 @@ import {
   PictureOutlined, CloudSyncOutlined,
 } from '@ant-design/icons';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { adminApi } from '../api/admin';
 import { authApi } from '../api/auth';
 import { queryClient } from '../app/queryClient';
 import { useAuthStore } from '../stores/authStore';
@@ -27,6 +28,28 @@ const menuItems = [
   { key: '/admin/profile', icon: <UserOutlined />, label: '个人资料' },
 ];
 
+const menuGroups = [
+  {
+    type: 'group' as const,
+    key: 'group-content',
+    label: '内容',
+    children: [
+      menuItems[0],
+      menuItems[1],
+      menuItems[2],
+      menuItems[3],
+      menuItems[4],
+    ],
+  },
+  { type: 'group' as const, key: 'group-resource', label: '资源', children: [menuItems[5]] },
+  {
+    type: 'group' as const,
+    key: 'group-system',
+    label: '系统',
+    children: [menuItems[6], menuItems[7], menuItems[8]],
+  },
+];
+
 export function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -43,7 +66,28 @@ export function AdminLayout() {
     },
   });
 
-  const menu = <Menu theme="dark" mode="inline" items={menuItems} selectedKeys={[selectedKey]} onClick={({ key }) => { navigate(key); setMobileOpen(false); }} />;
+  const pendingCommentsQuery = useQuery({
+    queryKey: ['admin', 'comments', 'pending-count'],
+    queryFn: () => adminApi.comments({ page: 1, page_size: 1, status: 'pending' }),
+    staleTime: 30 * 1000,
+  });
+  const pendingCount = pendingCommentsQuery.data?.total || 0;
+  const menuGroupsWithBadge = useMemo(() => menuGroups.map((group) => ({
+    ...group,
+    children: group.children.map((item) => item.key === '/admin/comments'
+      ? {
+          ...item,
+          label: (
+            <span className="admin-menu-label">
+              评论管理
+              {pendingCount > 0 && <Badge count={pendingCount} size="small" overflowCount={99} />}
+            </span>
+          ),
+        }
+      : item),
+  })), [pendingCount]);
+
+  const menu = <Menu theme="dark" mode="inline" items={menuGroupsWithBadge} selectedKeys={[selectedKey]} onClick={({ key }) => { navigate(key); setMobileOpen(false); }} />;
   const sidebar = <><Link to="/admin" className="admin-brand"><span>G</span>{!sidebarCollapsed && <div>GoPress<small>CONTENT STUDIO</small></div>}</Link>{menu}<div className="admin-sidebar-note">{!sidebarCollapsed && <><span>写作提示</span><p>清晰的表达，始于清晰的思考。</p></>}</div></>;
 
   return (

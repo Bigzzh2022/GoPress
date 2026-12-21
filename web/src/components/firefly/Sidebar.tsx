@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { blogApi } from '../../api/blog';
 import { useSiteConfig } from '../../config/site-context';
 import type { ThemeWidget, ThemeWidgetType } from '../../types';
-import { daysSince } from '../../utils/firefly';
+import { daysSince, resolveSocialHref } from '../../utils/firefly';
 import { FfIcon, type IconName } from './Icon';
 
 const widgetTitles: Record<ThemeWidgetType, string> = {
@@ -78,9 +78,7 @@ function ProfileWidget() {
       {bio && <p className="ff-profile-bio">{bio}</p>}
       <div className="ff-profile-links">
         {theme.social_links.map((link) => {
-          const href = link.icon === 'mail' && contactEmail && (!link.url || link.url === 'mailto:')
-            ? `mailto:${contactEmail}`
-            : link.url;
+          const href = resolveSocialHref(link, contactEmail);
           return (
             <a
               key={link.name}

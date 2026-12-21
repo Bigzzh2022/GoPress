@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { defaultThemeConfig } from '../../config/firefly';
 import { useSiteConfig } from '../../config/site-context';
 import type { ThemeSocialLink } from '../../types';
-import { formatDate } from '../../utils/firefly';
+import { formatDate, resolveSocialHref } from '../../utils/firefly';
 import { FfIcon, type IconName } from './Icon';
 
 export interface BannerMeta {
@@ -36,9 +36,7 @@ function useMediaQuery(query: string) {
 
 function BannerLink({ link }: { link: ThemeSocialLink }) {
   const { contactEmail } = useSiteConfig();
-  const href = link.icon === 'mail' && contactEmail && (!link.url || link.url === 'mailto:')
-    ? `mailto:${contactEmail}`
-    : link.url;
+  const href = resolveSocialHref(link, contactEmail);
   const content = (
     <>
       <FfIcon name={link.icon as IconName} size={16} />

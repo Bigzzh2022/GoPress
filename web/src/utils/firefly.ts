@@ -26,6 +26,15 @@ export function postWordCount(post: { content_md?: string; excerpt?: string }) {
   return countWords(post.content_md || post.excerpt || '');
 }
 
+/** 早期保存的 RSS 链接指向 /archive，这里统一纠正为真实订阅源。 */
+export function resolveSocialHref(link: { icon: string; url: string }, contactEmail?: string) {
+  if (link.icon === 'mail' && contactEmail && (!link.url || link.url === 'mailto:')) {
+    return `mailto:${contactEmail}`;
+  }
+  if (link.icon === 'rss' && link.url === '/archive') return '/api/v1/feed.xml';
+  return link.url || '#';
+}
+
 export function postReadingMinutes(post: { content_md?: string; excerpt?: string }) {
   return readingTime(post.content_md || post.excerpt || '');
 }

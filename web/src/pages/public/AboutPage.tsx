@@ -3,6 +3,7 @@ import { useDocumentTitle } from '../../app/hooks';
 import { MarkdownContent } from '../../components/MarkdownContent';
 import { FfIcon, type IconName } from '../../components/firefly/Icon';
 import { useSiteConfig } from '../../config/site-context';
+import { resolveSocialHref } from '../../utils/firefly';
 
 export default function AboutPage() {
   useDocumentTitle('关于我');
@@ -21,9 +22,7 @@ export default function AboutPage() {
           {bio && <p>{bio}</p>}
           <div className="ff-about-links">
             {theme.social_links.map((link) => {
-              const href = link.icon === 'mail' && contactEmail && (!link.url || link.url === 'mailto:')
-                ? `mailto:${contactEmail}`
-                : link.url;
+              const href = resolveSocialHref(link, contactEmail);
               return (
                 <a
                   key={link.name}

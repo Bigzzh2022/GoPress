@@ -51,6 +51,7 @@ export default function PostDetailPage() {
         published: post.published_at || post.created_at,
         words,
         minutes,
+        image: post.cover_image,
       },
     });
     return () => setHero(null);
