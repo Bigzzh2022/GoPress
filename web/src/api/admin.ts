@@ -65,6 +65,8 @@ export const adminApi = {
     unwrap(api.put<ApiResponse<SiteSettings>>('/admin/settings', payload)),
   comments: (params: AdminCommentQuery) =>
     unwrap(api.get<ApiResponse<Paginated<AdminComment>>>('/admin/comments', { params })),
+  setCommentStatus: (id: number, status: 'pending' | 'approved') =>
+    unwrap(api.patch<ApiResponse<{ updated: boolean }>>(`/admin/comments/${id}/status`, { status })),
   deleteComment: (id: number) => api.delete(`/admin/comments/${id}`),
   media: (params: MediaQuery) =>
     unwrap(api.get<ApiResponse<Paginated<MediaItem>>>('/admin/media', { params })),

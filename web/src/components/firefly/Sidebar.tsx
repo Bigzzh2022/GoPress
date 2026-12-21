@@ -2,52 +2,48 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { blogApi } from '../../api/blog';
-import {
-  announcementConfig,
-  profileConfig,
-  sidebarLayoutConfig,
-  siteConfig,
-  type WidgetConfig,
-  type WidgetType,
-} from '../../config/firefly';
+import { useSiteConfig } from '../../config/site-context';
+import type { ThemeWidget, ThemeWidgetType } from '../../types';
 import { daysSince } from '../../utils/firefly';
 import { FfIcon, type IconName } from './Icon';
 
-const widgetTitles: Record<WidgetType, string> = {
+const widgetTitles: Record<ThemeWidgetType, string> = {
   profile: '关于我',
   announcement: '公告',
   categories: '分类',
   tags: '标签',
   stats: '站点统计',
-  siteInfo: '站点信息',
+  site_info: '站点信息',
 };
 
-const widgetIcons: Record<WidgetType, IconName> = {
+const widgetIcons: Record<ThemeWidgetType, IconName> = {
   profile: 'user',
   announcement: 'info',
   categories: 'folder',
   tags: 'tag',
   stats: 'article',
-  siteInfo: 'list',
+  site_info: 'list',
 };
 
 function Widget({
   type,
+  title,
   showTitle = true,
   action,
   children,
 }: {
-  type: WidgetType;
+  type: ThemeWidgetType;
+  title?: string;
   showTitle?: boolean;
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section className="ff-card ff-widget" aria-label={widgetTitles[type]}>
+    <section className="ff-card ff-widget" aria-label={title || widgetTitles[type]}>
       {showTitle && (
         <div className="ff-widget-head">
           <FfIcon name={widgetIcons[type]} size={16} />
-          <span>{widgetTitles[type]}</span>
+          <span>{title || widgetTitles[type]}</span>
           {action}
         </div>
       )}
@@ -57,17 +53,10 @@ function Widget({
 }
 
 function ProfileWidget() {
-  const profileQuery = useQuery({ queryKey: ['public', 'profile'], queryFn: blogApi.profile });
-  const settingsQuery = useQuery({
-    queryKey: ['public', 'settings'],
-    queryFn: blogApi.settings,
-    staleTime: 5 * 60 * 1000,
-  });
-  const profile = profileQuery.data;
-  const name = profile?.name || profileConfig.name;
-  const bio = profile?.bio || profileConfig.bio;
-  const avatar = profile?.avatar || profileConfig.avatar;
-  const email = settingsQuery.data?.contact_email;
+  const { profile, theme, contactEmail } = useSiteConfig();
+  const name = profile?.name || 'GoPress';
+  const bio = profile?.bio || '';
+  const avatar = profile?.avatar || '/firefly/avatar.avif';
 
   return (
     <Widget type="profile" showTitle={false}>
@@ -76,28 +65,35 @@ function ProfileWidget() {
       </Link>
       <div className="ff-profile-name">{name}</div>
       <div className="ff-profile-accent" />
-      <p className="ff-profile-bio">{bio}</p>
+      {bio && <p className="ff-profile-bio">{bio}</p>}
       <div className="ff-profile-links">
-        {profileConfig.links.map((link) => (
-          <a
-            key={link.name}
-            className="ff-profile-link"
-            href={link.icon === 'mail' && email ? `mailto:${email}` : link.url}
-            target={link.url.startsWith('http') ? '_blank' : undefined}
-            rel={link.url.startsWith('http') ? 'noreferrer noopener' : undefined}
-            aria-label={link.name}
-            title={link.name}
-          >
-            <FfIcon name={link.icon as IconName} size={18} />
-            {link.showName && <span>{link.name}</span>}
-          </a>
-        ))}
+        {theme.social_links.map((link) => {
+          const href = link.icon === 'mail' && contactEmail && (!link.url || link.url === 'mailto:')
+            ? `mailto:${contactEmail}`
+            : link.url;
+          return (
+            <a
+              key={link.name}
+              className="ff-profile-link"
+              href={href}
+              target={href.startsWith('http') ? '_blank' : undefined}
+              rel={href.startsWith('http') ? 'noreferrer noopener' : undefined}
+              aria-label={link.name}
+              title={link.name}
+            >
+              <FfIcon name={link.icon as IconName} size={18} />
+              {link.show_name && <span>{link.name}</span>}
+            </a>
+          );
+        })}
       </div>
     </Widget>
   );
 }
 
 function AnnouncementWidget() {
+  const { theme } = useSiteConfig();
+  const announcement = theme.announcement;
   const [closed, setClosed] = useState(() => {
     try {
       return window.localStorage.getItem('firefly-announcement-closed') === '1';
@@ -105,7 +101,7 @@ function AnnouncementWidget() {
       return false;
     }
   });
-  if (closed) return null;
+  if (!announcement.enable || !announcement.content.trim() || closed) return null;
   const close = () => {
     setClosed(true);
     try {
@@ -116,17 +112,23 @@ function AnnouncementWidget() {
   };
 
   return (
-    <Widget type="announcement" showTitle={!!announcementConfig.title}>
-      <p className="ff-announcement-text">{announcementConfig.content}</p>
+    <Widget type="announcement" title={announcement.title || undefined} showTitle={!!announcement.title}>
+      <p className="ff-announcement-text">{announcement.content}</p>
       <div className="ff-announcement-actions">
         <div>
-          {announcementConfig.link.enable && (
-            <Link className="ff-btn-regular" to={announcementConfig.link.url}>
-              {announcementConfig.link.text}
-            </Link>
+          {announcement.link_enabled && announcement.link_url && (
+            announcement.external ? (
+              <a className="ff-btn-regular" href={announcement.link_url} target="_blank" rel="noreferrer noopener">
+                {announcement.link_text || '了解更多'}
+              </a>
+            ) : (
+              <Link className="ff-btn-regular" to={announcement.link_url}>
+                {announcement.link_text || '了解更多'}
+              </Link>
+            )
           )}
         </div>
-        {announcementConfig.closable && (
+        {announcement.closable && (
           <button
             type="button"
             className="ff-announcement-close"
@@ -165,13 +167,13 @@ function Collapsible({
   );
 }
 
-function CategoriesWidget({ widget }: { widget: WidgetConfig }) {
+function CategoriesWidget({ widget }: { widget: ThemeWidget }) {
   const categoriesQuery = useQuery({
     queryKey: ['public', 'categories'],
     queryFn: blogApi.categories,
   });
   const categories = categoriesQuery.data || [];
-  const threshold = widget.collapseThreshold;
+  const threshold = widget.collapse_threshold;
 
   return (
     <Widget
@@ -197,10 +199,10 @@ function CategoriesWidget({ widget }: { widget: WidgetConfig }) {
   );
 }
 
-function TagsWidget({ widget }: { widget: WidgetConfig }) {
+function TagsWidget({ widget }: { widget: ThemeWidget }) {
   const tagsQuery = useQuery({ queryKey: ['public', 'tags'], queryFn: blogApi.tags });
   const tags = tagsQuery.data || [];
-  const threshold = widget.collapseThreshold;
+  const threshold = widget.collapse_threshold;
 
   return (
     <Widget type="tags" action={<Link to="/tags">全部</Link>}>
@@ -223,6 +225,7 @@ function TagsWidget({ widget }: { widget: WidgetConfig }) {
 }
 
 function StatsWidget() {
+  const { theme } = useSiteConfig();
   const postsQuery = useQuery({
     queryKey: ['public', 'posts', 'count'],
     queryFn: () => blogApi.posts({ page: 1, page_size: 1 }),
@@ -235,9 +238,9 @@ function StatsWidget() {
       { label: '文章', value: postsQuery.data?.total ?? 0 },
       { label: '分类', value: categoriesQuery.data?.length ?? 0 },
       { label: '标签', value: tagsQuery.data?.length ?? 0 },
-      { label: '运行天数', value: daysSince(siteConfig.siteStartDate) },
+      { label: '运行天数', value: daysSince(theme.site_start_date) },
     ],
-    [postsQuery.data?.total, categoriesQuery.data?.length, tagsQuery.data?.length],
+    [postsQuery.data?.total, categoriesQuery.data?.length, tagsQuery.data?.length, theme.site_start_date],
   );
 
   return (
@@ -255,21 +258,22 @@ function StatsWidget() {
 }
 
 function SiteInfoWidget() {
+  const { theme } = useSiteConfig();
   return (
-    <Widget type="siteInfo">
+    <Widget type="site_info">
       <div className="ff-siteinfo">
         <div><span>主题</span><span>Firefly 6.17.0</span></div>
         <div><span>前端</span><span>React 19 · Vite</span></div>
         <div><span>后端</span><span>Go · Gin · MySQL</span></div>
-        <div><span>配色</span><span>Hue {siteConfig.themeColor.hue}</span></div>
+        <div><span>配色</span><span>Hue {theme.theme_hue}</span></div>
       </div>
     </Widget>
   );
 }
 
-function WidgetRenderer({ widget, isPostPage }: { widget: WidgetConfig; isPostPage: boolean }) {
+function WidgetRenderer({ widget, isPostPage }: { widget: ThemeWidget; isPostPage: boolean }) {
   if (!widget.enable) return null;
-  if (isPostPage && widget.showOnPostPage === false) return null;
+  if (isPostPage && widget.hide_on_post_page) return null;
   switch (widget.type) {
     case 'profile':
       return <ProfileWidget />;
@@ -281,7 +285,7 @@ function WidgetRenderer({ widget, isPostPage }: { widget: WidgetConfig; isPostPa
       return <TagsWidget widget={widget} />;
     case 'stats':
       return <StatsWidget />;
-    case 'siteInfo':
+    case 'site_info':
       return <SiteInfoWidget />;
     default:
       return null;
@@ -295,17 +299,17 @@ export function SidebarColumn({
   side: 'left' | 'right' | 'mobile';
   isPostPage: boolean;
 }) {
-  const config = sidebarLayoutConfig;
+  const { theme } = useSiteConfig();
   const components =
     side === 'left'
-      ? config.leftComponents
+      ? theme.sidebar.left
       : side === 'right'
-        ? config.rightComponents
-        : config.mobileBottomComponents;
+        ? theme.sidebar.right
+        : theme.sidebar.mobile;
 
   return (
     <>
-      {components.map((widget, index) => (
+      {components.filter((widget) => widget.enable).map((widget, index) => (
         <WidgetRenderer
           key={`${side}-${widget.type}-${index}`}
           widget={widget}

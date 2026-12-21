@@ -6,11 +6,12 @@ import { getErrorMessage } from '../../api/client';
 import { useDocumentTitle } from '../../app/hooks';
 import { FfIcon } from '../../components/firefly/Icon';
 import { FfError, FfLoading } from '../../components/firefly/States';
-import { siteConfig } from '../../config/firefly';
+import { useSiteConfig } from '../../config/site-context';
 import { formatMonthDay } from '../../utils/firefly';
 
 export default function ArchivePage() {
   useDocumentTitle('归档');
+  const { theme } = useSiteConfig();
   const archivesQuery = useQuery({
     queryKey: ['public', 'archives'],
     queryFn: blogApi.archives,
@@ -20,7 +21,7 @@ export default function ArchivePage() {
 
   const isCollapsed = (year: number, index: number) => {
     if (year in collapsed) return collapsed[year];
-    return siteConfig.foldArticle && groups.length > 1 && index > 0;
+    return theme.fold_article && groups.length > 1 && index > 0;
   };
 
   const total = groups.reduce((sum, group) => sum + group.count, 0);

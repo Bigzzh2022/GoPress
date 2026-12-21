@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { bannerConfig, type ProfileLink } from '../../config/firefly';
+import { defaultThemeConfig } from '../../config/firefly';
+import { useSiteConfig } from '../../config/site-context';
+import type { ThemeSocialLink } from '../../types';
 import { formatDate } from '../../utils/firefly';
 import { FfIcon, type IconName } from './Icon';
 
@@ -31,20 +33,24 @@ function useMediaQuery(query: string) {
   return matches;
 }
 
-function BannerLink({ link }: { link: ProfileLink }) {
+function BannerLink({ link }: { link: ThemeSocialLink }) {
+  const { contactEmail } = useSiteConfig();
+  const href = link.icon === 'mail' && contactEmail && (!link.url || link.url === 'mailto:')
+    ? `mailto:${contactEmail}`
+    : link.url;
   const content = (
     <>
       <FfIcon name={link.icon as IconName} size={16} />
-      {link.showName && <span>{link.name}</span>}
+      {link.show_name && <span>{link.name}</span>}
     </>
   );
-  if (link.url.startsWith('mailto:') || link.url.startsWith('http')) {
+  if (href.startsWith('mailto:') || href.startsWith('http')) {
     return (
       <a
         className="ff-banner-link"
-        href={link.url}
-        target={link.url.startsWith('http') ? '_blank' : undefined}
-        rel={link.url.startsWith('http') ? 'noreferrer noopener' : undefined}
+        href={href}
+        target={href.startsWith('http') ? '_blank' : undefined}
+        rel={href.startsWith('http') ? 'noreferrer noopener' : undefined}
         aria-label={link.name}
       >
         {content}
@@ -52,19 +58,18 @@ function BannerLink({ link }: { link: ProfileLink }) {
     );
   }
   return (
-    <a className="ff-banner-link" href={link.url} aria-label={link.name}>
+    <a className="ff-banner-link" href={href} aria-label={link.name}>
       {content}
     </a>
   );
 }
 
-function Typewriter({ lines }: { lines: string[] }) {
+function Typewriter({ lines, enabled }: { lines: string[]; enabled: boolean }) {
   const [text, setText] = useState('');
-  const config = bannerConfig.homeText.typewriter;
 
   useEffect(() => {
     if (!lines.length) return;
-    if (!config.enable) {
+    if (!enabled) {
       setText(lines[Math.floor(Math.random() * lines.length)]);
       return;
     }
@@ -80,10 +85,10 @@ function Typewriter({ lines }: { lines: string[] }) {
         setText(current.slice(0, charIndex));
         if (charIndex >= current.length) {
           deleting = true;
-          timer = window.setTimeout(tick, config.pauseTime);
+          timer = window.setTimeout(tick, 2000);
           return;
         }
-        timer = window.setTimeout(tick, config.speed);
+        timer = window.setTimeout(tick, 100);
         return;
       }
       charIndex -= 1;
@@ -94,12 +99,12 @@ function Typewriter({ lines }: { lines: string[] }) {
         timer = window.setTimeout(tick, 320);
         return;
       }
-      timer = window.setTimeout(tick, config.deleteSpeed);
+      timer = window.setTimeout(tick, 50);
     };
 
     timer = window.setTimeout(tick, 420);
     return () => window.clearTimeout(timer);
-  }, [lines, config.enable, config.speed, config.deleteSpeed, config.pauseTime]);
+  }, [lines, enabled]);
 
   return (
     <div className="ff-banner-subtitle" aria-live="off">
@@ -110,8 +115,14 @@ function Typewriter({ lines }: { lines: string[] }) {
 }
 
 export function Banner({ variant, pageTitle, meta }: BannerProps) {
+  const { theme, tagline, navbarTitle } = useSiteConfig();
+  const banner = theme.banner;
   const isMobile = useMediaQuery('(max-width: 767px)');
-  const images = isMobile ? bannerConfig.mobile : bannerConfig.desktop;
+  const images = useMemo(() => {
+    const configured = isMobile ? banner.mobile : banner.desktop;
+    if (configured.length) return configured;
+    return isMobile ? defaultThemeConfig.banner.mobile : defaultThemeConfig.banner.desktop;
+  }, [banner.mobile, banner.desktop, isMobile]);
   const [active, setActive] = useState(() => Math.floor(Math.random() * Math.max(images.length, 1)));
 
   useEffect(() => {
@@ -119,20 +130,23 @@ export function Banner({ variant, pageTitle, meta }: BannerProps) {
   }, [images]);
 
   useEffect(() => {
-    if (!bannerConfig.carousel.enable || images.length < 2) return;
+    if (images.length < 2) return;
     const timer = window.setInterval(() => {
       setActive((current) => (current + 1) % images.length);
-    }, bannerConfig.carousel.interval);
+    }, banner.interval);
     return () => window.clearInterval(timer);
-  }, [images.length]);
+  }, [images.length, banner.interval]);
 
-  const subtitles = useMemo(() => bannerConfig.homeText.subtitle, []);
-  const zoom = bannerConfig.carousel.transitionEffect === 'zoom';
+  const subtitles = useMemo(
+    () => (banner.subtitles.length ? banner.subtitles : [tagline]),
+    [banner.subtitles, tagline],
+  );
+  const zoom = banner.transition === 'zoom';
 
   return (
     <section
       className={`ff-banner${variant === 'home' ? ' is-home' : ''}`}
-      style={{ ['--banner-dim' as string]: bannerConfig.dimOpacity }}
+      style={{ ['--banner-dim' as string]: banner.dim_opacity }}
       aria-label={variant === 'home' ? '站点横幅' : '页面横幅'}
     >
       {images.map((src, index) => (
@@ -147,20 +161,15 @@ export function Banner({ variant, pageTitle, meta }: BannerProps) {
       <div className="ff-banner-dim" />
 
       <div className="ff-banner-content">
-        {variant === 'home' && bannerConfig.homeText.enable && (
+        {variant === 'home' && (
           <>
-            <h1
-              className="ff-banner-title"
-              style={{
-                ['--banner-title-size' as string]: bannerConfig.homeText.titleSize,
-              }}
-            >
-              {bannerConfig.homeText.title}
+            <h1 className="ff-banner-title">
+              {banner.title || tagline}
             </h1>
-            <Typewriter lines={subtitles} />
-            {bannerConfig.homeText.linksEnable && !!bannerConfig.homeText.links.length && (
+            <Typewriter lines={subtitles} enabled={banner.typewriter} />
+            {!!theme.social_links.length && (
               <div className="ff-banner-links">
-                {bannerConfig.homeText.links.map((link) => (
+                {theme.social_links.map((link) => (
                   <BannerLink key={link.name} link={link} />
                 ))}
               </div>
@@ -171,7 +180,7 @@ export function Banner({ variant, pageTitle, meta }: BannerProps) {
         {variant === 'page' && pageTitle && (
           <>
             <h1 className="ff-banner-title">{pageTitle}</h1>
-            <div className="ff-banner-subtitle">Firefly · GoPress</div>
+            <div className="ff-banner-subtitle">{navbarTitle} · {tagline}</div>
           </>
         )}
 
@@ -203,7 +212,7 @@ export function Banner({ variant, pageTitle, meta }: BannerProps) {
         )}
       </div>
 
-      {variant === 'home' && bannerConfig.carousel.enable && images.length > 1 && (
+      {variant === 'home' && images.length > 1 && (
         <div className="ff-banner-dots" aria-label="切换横幅图片">
           {images.map((src, index) => (
             <button

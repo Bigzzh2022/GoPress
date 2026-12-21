@@ -1,23 +1,17 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { blogApi } from '../../api/blog';
-import { footerConfig, siteConfig } from '../../config/firefly';
+import { useSiteConfig } from '../../config/site-context';
 
 export function Footer() {
-  const settingsQuery = useQuery({
-    queryKey: ['public', 'settings'],
-    queryFn: blogApi.settings,
-    staleTime: 5 * 60 * 1000,
-  });
-  const siteName = settingsQuery.data?.site_name || siteConfig.title;
+  const { settings, theme, siteName, copyrightName } = useSiteConfig();
   const year = new Date().getFullYear();
+  const tagline = settings?.footer_text || `${siteName} · ${theme.powered_by}`;
 
   return (
     <footer className="ff-footer">
       <div className="ff-footer-divider" />
       <div className="ff-footer-inner">
         <div>
-          © {year} {footerConfig.copyrightName}. All Rights Reserved.
+          © {year} {copyrightName}. All Rights Reserved.
         </div>
         <div>
           <Link to="/archive">归档</Link>
@@ -28,9 +22,7 @@ export function Footer() {
           <span aria-hidden="true"> / </span>
           <Link to="/about">关于</Link>
         </div>
-        <div className="ff-footer-powered">
-          {siteName} · {footerConfig.poweredBy}
-        </div>
+        <div className="ff-footer-powered">{tagline}</div>
       </div>
     </footer>
   );

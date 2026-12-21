@@ -70,6 +70,7 @@ const iconMap = {
 export type IconName = keyof typeof iconMap;
 
 export function FfIcon({ name, ...props }: { name: IconName } & LucideProps) {
-  const Component = iconMap[name];
+  // 后台可以自由填写图标名，未知名称回退到通用链接图标而不是崩溃。
+  const Component = iconMap[name] ?? Link2;
   return <Component aria-hidden="true" {...props} />;
 }

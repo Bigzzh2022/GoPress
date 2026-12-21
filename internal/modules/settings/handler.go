@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -28,11 +29,12 @@ type Handler struct {
 }
 
 type UpdateInput struct {
-	SiteName        string `json:"site_name" binding:"required,max=100"`
-	SiteTagline     string `json:"site_tagline" binding:"omitempty,max=200"`
-	SiteDescription string `json:"site_description" binding:"omitempty,max=1000"`
-	FooterText      string `json:"footer_text" binding:"omitempty,max=255"`
-	ContactEmail    string `json:"contact_email" binding:"omitempty,email,max=191"`
+	SiteName        string             `json:"site_name" binding:"required,max=100"`
+	SiteTagline     string             `json:"site_tagline" binding:"omitempty,max=200"`
+	SiteDescription string             `json:"site_description" binding:"omitempty,max=1000"`
+	FooterText      string             `json:"footer_text" binding:"omitempty,max=255"`
+	ContactEmail    string             `json:"contact_email" binding:"omitempty,email,max=191"`
+	Theme           *model.ThemeConfig `json:"theme"`
 }
 
 func NewHandler(db *gorm.DB, publicCache *cache.Cache) *Handler {
@@ -87,6 +89,16 @@ func (h *Handler) Update(c *gin.Context) {
 		"site_description": strings.TrimSpace(input.SiteDescription),
 		"footer_text":      strings.TrimSpace(input.FooterText),
 		"contact_email":    strings.ToLower(strings.TrimSpace(input.ContactEmail)),
+	}
+	if input.Theme != nil {
+		theme := *input.Theme
+		model.NormalizeThemeConfig(&theme)
+		encoded, err := json.Marshal(theme)
+		if err != nil {
+			response.Error(c, http.StatusBadRequest, response.CodeBadRequest, "invalid theme settings")
+			return
+		}
+		updates["theme_config"] = string(encoded)
 	}
 	if err := h.db.WithContext(c).Model(&model.SiteSetting{}).Where("id = ?", setting.ID).
 		Updates(updates).Error; err != nil {

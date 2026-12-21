@@ -10,14 +10,16 @@ import { FfIcon } from '../../components/firefly/Icon';
 import { usePageHero } from '../../components/firefly/PageHeroContext';
 import { FfError, FfLoading } from '../../components/firefly/States';
 import { MobileToc, FireflyToc } from '../../components/firefly/Toc';
-import { profileConfig } from '../../config/firefly';
+import { useSiteConfig } from '../../config/site-context';
 import { formatDate, postReadingMinutes, postWordCount } from '../../utils/firefly';
 import { extractHeadings } from '../../utils/markdown';
 
 export default function PostDetailPage() {
   const { slug = '' } = useParams();
   const { setHero } = usePageHero();
+  const { theme, profile } = useSiteConfig();
   const [progress, setProgress] = useState(0);
+  const [shareNotice, setShareNotice] = useState('');
 
   const postQuery = useQuery({
     queryKey: ['public', 'post', slug],
@@ -29,8 +31,6 @@ export default function PostDetailPage() {
     queryFn: () => blogApi.related(slug),
     enabled: !!slug,
   });
-  const profileQuery = useQuery({ queryKey: ['public', 'profile'], queryFn: blogApi.profile });
-
   const post = postQuery.data;
   useDocumentTitle(post?.title || '文章');
 
@@ -83,7 +83,21 @@ export default function PostDetailPage() {
   const date = post.published_at || post.created_at;
   const newer = post.prev;
   const older = post.next;
-  const author = profileQuery.data?.name || profileConfig.name;
+  const author = profile?.name || 'GoPress';
+  const share = async () => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: post.title, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShareNotice('链接已复制');
+    } catch {
+      setShareNotice('复制失败，请手动复制地址栏链接');
+    }
+    window.setTimeout(() => setShareNotice(''), 2400);
+  };
 
   return (
     <>
@@ -149,9 +163,19 @@ export default function PostDetailPage() {
               </a>
               许可协议授权。转载请注明出处。
             </section>
+
+            {theme.share && (
+              <div className="ff-post-share">
+                <button type="button" className="ff-btn-regular" onClick={share}>
+                  <FfIcon name="share" size={15} />
+                  分享本文
+                </button>
+                {shareNotice && <span role="status">{shareNotice}</span>}
+              </div>
+            )}
           </article>
 
-          {(newer || older) && (
+          {theme.post_navigation && (newer || older) && (
             <nav className="ff-post-nav" aria-label="上一篇与下一篇">
               {newer ? (
                 <Link to={`/posts/${encodeURIComponent(newer.slug)}`}>
@@ -168,7 +192,7 @@ export default function PostDetailPage() {
             </nav>
           )}
 
-          {!!relatedQuery.data?.length && (
+          {theme.related_posts && !!relatedQuery.data?.length && (
             <section className="ff-card ff-related" aria-label="相关文章">
               <div className="ff-related-head">
                 <h2>相关文章</h2>
@@ -185,9 +209,11 @@ export default function PostDetailPage() {
             </section>
           )}
 
-          <section className="ff-card ff-comments-card" aria-label="评论区">
-            <CommentSection slug={slug} />
-          </section>
+          {theme.comments_enabled && (
+            <section className="ff-card ff-comments-card" aria-label="评论区">
+              <CommentSection slug={slug} />
+            </section>
+          )}
         </div>
 
         <FireflyToc items={toc} />

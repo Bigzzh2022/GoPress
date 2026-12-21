@@ -138,12 +138,111 @@ export interface AdminPostQuery extends Omit<PostQuery, 'status'> {
   status?: AdminPostStatus | '';
 }
 
+export type ThemeMode = 'light' | 'dark' | 'system';
+
+export interface ThemeNavLink {
+  name: string;
+  url: string;
+  icon: string;
+  external: boolean;
+  children?: ThemeNavLink[];
+}
+
+export interface ThemeSocialLink {
+  name: string;
+  icon: string;
+  url: string;
+  show_name: boolean;
+}
+
+export interface ThemePostList {
+  mode: 'list' | 'grid';
+  description_lines: number;
+  show_cover: boolean;
+  show_published: boolean;
+  show_category: boolean;
+  show_tags: boolean;
+  tag_count: number;
+  show_stats: boolean;
+  show_words: boolean;
+  show_reading_time: boolean;
+}
+
+export interface ThemeBanner {
+  enable: boolean;
+  mode: 'banner' | 'fullscreen' | 'none';
+  desktop: string[];
+  mobile: string[];
+  dim_opacity: number;
+  title: string;
+  subtitles: string[];
+  typewriter: boolean;
+  interval: number;
+  transition: 'fade' | 'zoom';
+}
+
+export interface ThemeAnnouncement {
+  enable: boolean;
+  title: string;
+  content: string;
+  closable: boolean;
+  link_enabled: boolean;
+  link_text: string;
+  link_url: string;
+  external: boolean;
+}
+
+export type ThemeWidgetType = 'profile' | 'announcement' | 'categories' | 'tags' | 'stats' | 'site_info';
+
+export interface ThemeWidget {
+  type: ThemeWidgetType;
+  enable: boolean;
+  collapse_threshold: number;
+  hide_on_post_page: boolean;
+}
+
+export interface ThemeSidebar {
+  left: ThemeWidget[];
+  right: ThemeWidget[];
+  mobile: ThemeWidget[];
+}
+
+export interface ThemeConfig {
+  theme_hue: number;
+  default_mode: ThemeMode;
+  site_start_date: string;
+  navbar_title: string;
+  navbar_logo: string;
+  favicon: string;
+  copyright_name: string;
+  powered_by: string;
+  posts_per_page: number;
+  post_list: ThemePostList;
+  category_bar: boolean;
+  fold_article: boolean;
+  sidebar_enabled: boolean;
+  sidebar_position: 'left' | 'right' | 'both';
+  hide_sidebar_on_post_page: boolean;
+  post_navigation: boolean;
+  related_posts: boolean;
+  share: boolean;
+  comments_enabled: boolean;
+  comments_review: boolean;
+  about_content: string;
+  nav_links: ThemeNavLink[];
+  social_links: ThemeSocialLink[];
+  banner: ThemeBanner;
+  announcement: ThemeAnnouncement;
+  sidebar: ThemeSidebar;
+}
+
 export interface SiteSettings {
   site_name: string;
   site_tagline: string;
   site_description: string;
   footer_text: string;
   contact_email: string;
+  theme: ThemeConfig;
 }
 
 export interface PasswordPayload {
@@ -209,6 +308,7 @@ export interface AdminComment {
   email: string;
   qq: string;
   content: string;
+  status: 'pending' | 'approved';
   created_at: string;
 }
 
@@ -217,6 +317,7 @@ export interface AdminCommentQuery {
   page_size?: number;
   keyword?: string;
   post_id?: number;
+  status?: 'pending' | 'approved' | '';
 }
 
 export interface BuildInfo {

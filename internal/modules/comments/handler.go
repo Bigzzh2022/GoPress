@@ -39,6 +39,11 @@ type adminListQuery struct {
 	PageSize int    `form:"page_size" binding:"omitempty,min=1,max=100"`
 	Keyword  string `form:"keyword" binding:"omitempty,max=200"`
 	PostID   uint   `form:"post_id"`
+	Status   string `form:"status" binding:"omitempty,oneof=pending approved"`
+}
+
+type statusInput struct {
+	Status string `json:"status" binding:"required,oneof=pending approved"`
 }
 
 func (h *Handler) PublicList(c *gin.Context) {
@@ -96,13 +101,31 @@ func (h *Handler) AdminList(c *gin.Context) {
 	}
 	items, total, err := h.service.AdminList(c, AdminListParams{
 		Page: query.Page, PageSize: query.PageSize,
-		Keyword: query.Keyword, PostID: postID,
+		Keyword: query.Keyword, PostID: postID, Status: query.Status,
 	})
 	if err != nil {
 		h.handleError(c, err)
 		return
 	}
 	response.OK(c, response.NewPage(items, total, query.Page, query.PageSize))
+}
+
+func (h *Handler) UpdateStatus(c *gin.Context) {
+	id, err := strconv.ParseUint(c.Param("id"), 10, 32)
+	if err != nil || id == 0 {
+		response.Error(c, http.StatusBadRequest, response.CodeBadRequest, "invalid comment id")
+		return
+	}
+	var input statusInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.Error(c, http.StatusBadRequest, response.CodeBadRequest, "invalid comment status")
+		return
+	}
+	if err := h.service.UpdateStatus(c, uint(id), input.Status); err != nil {
+		h.handleError(c, err)
+		return
+	}
+	response.OK(c, gin.H{"updated": true})
 }
 
 func (h *Handler) Delete(c *gin.Context) {
@@ -129,6 +152,10 @@ func (h *Handler) handleError(c *gin.Context, err error) {
 		response.Error(c, http.StatusBadRequest, response.CodeBadRequest, "回复的评论不存在")
 	case errors.Is(err, ErrCommentNotFound):
 		response.Error(c, http.StatusNotFound, response.CodeNotFound, "评论不存在")
+	case errors.Is(err, ErrCommentsDisabled):
+		response.Error(c, http.StatusForbidden, response.CodeForbidden, "评论功能已关闭")
+	case errors.Is(err, ErrInvalidStatus):
+		response.Error(c, http.StatusBadRequest, response.CodeBadRequest, "invalid comment status")
 	default:
 		log.Printf("comment operation: %v", err)
 		response.Error(c, http.StatusInternalServerError, response.CodeInternal, "评论操作失败")

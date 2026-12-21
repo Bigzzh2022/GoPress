@@ -1,14 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
-import { siteConfig, type ThemeMode } from '../config/firefly';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { defaultThemeConfig } from '../config/firefly';
+import type { ThemeConfig, ThemeMode } from '../types';
 
 const STORAGE_KEY = 'firefly-theme-mode';
 
-function readStoredMode(): ThemeMode {
-  if (typeof window === 'undefined') return siteConfig.themeColor.defaultMode;
+function readStoredMode(fallback: ThemeMode): ThemeMode {
+  if (typeof window === 'undefined') return fallback;
   const stored = window.localStorage.getItem(STORAGE_KEY);
-  return stored === 'light' || stored === 'dark' || stored === 'system'
-    ? stored
-    : siteConfig.themeColor.defaultMode;
+  return stored === 'light' || stored === 'dark' || stored === 'system' ? stored : fallback;
 }
 
 function systemDark() {
@@ -18,12 +17,19 @@ function systemDark() {
 
 /**
  * Firefly 的亮暗模式：light / dark / system。
- * 与主题变量（.firefly-app）配合，把 dark 类挂在 <html> 上，
- * 这样 CSS 变量与原生 color-scheme 都能同步切换。
+ * 管理员在后台设置的默认模式只在读者尚未手动切换时生效；
+ * 读者选择会写入 localStorage，不会被后台改动覆盖。
  */
-export function useFireflyTheme() {
-  const [mode, setModeState] = useState<ThemeMode>(readStoredMode);
+export function useFireflyTheme(theme: ThemeConfig = defaultThemeConfig) {
+  const storedRef = useRef(
+    typeof window !== 'undefined' && window.localStorage.getItem(STORAGE_KEY) !== null,
+  );
+  const [mode, setModeState] = useState<ThemeMode>(() => readStoredMode(theme.default_mode));
   const [prefersDark, setPrefersDark] = useState(systemDark);
+
+  useEffect(() => {
+    if (!storedRef.current) setModeState(theme.default_mode);
+  }, [theme.default_mode]);
 
   useEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
@@ -44,6 +50,7 @@ export function useFireflyTheme() {
 
   const setMode = useCallback((next: ThemeMode) => {
     window.localStorage.setItem(STORAGE_KEY, next);
+    storedRef.current = true;
     setModeState(next);
   }, []);
 
