@@ -369,6 +369,9 @@ export const adminApi = {
     const pageSize = params.page_size ?? 20;
     return Promise.resolve({ items: [], total: 0, page, page_size: pageSize, total_pages: 0 });
   },
+  commentsConfig: () => request<Record<string, unknown>>({ method: 'GET', url: '/comments/config' }),
+  updateCommentsConfig: (patch: Record<string, unknown>) =>
+    request<Record<string, unknown>>({ method: 'PUT', url: '/admin/comments/config', data: patch }),
   setCommentStatus: (_id: number, _status: 'pending' | 'approved') =>
     unsupported<{ updated: boolean }>('评论由第三方服务承载，新后端不存储评论'),
   deleteComment: (_id: number) =>

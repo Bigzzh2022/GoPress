@@ -1,151 +1,216 @@
-import { useState } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { App, Button, Card, Input, Select, Space, Table, Tag } from 'antd';
-import { CheckOutlined, DeleteOutlined, SearchOutlined } from '@ant-design/icons';
-import { Link } from 'react-router-dom';
-import dayjs from 'dayjs';
+import { useEffect } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, App, Button, Card, Form, Input, Select, Switch, Tag } from 'antd';
+import { SaveOutlined } from '@ant-design/icons';
+
 import { adminApi } from '../../api/admin';
 import { getErrorMessage } from '../../api/client';
 import { useDocumentTitle } from '../../app/hooks';
-import type { AdminComment, AdminCommentQuery } from '../../types';
+
+type Provider = 'none' | 'waline' | 'twikoo' | 'giscus' | 'disqus';
+
+interface CommentFormValues {
+  enabled: boolean;
+  provider: Provider;
+  waline: { serverURL: string };
+  twikoo: { envId: string };
+  giscus: {
+    repo: string;
+    repoId: string;
+    category: string;
+    categoryId: string;
+    mapping: string;
+    lang: string;
+  };
+  disqus: { shortname: string };
+}
+
+const providerOptions: { value: Provider; label: string }[] = [
+  { value: 'none', label: '不启用评论' },
+  { value: 'waline', label: 'Waline（自托管 / 云服务）' },
+  { value: 'twikoo', label: 'Twikoo' },
+  { value: 'giscus', label: 'Giscus（GitHub Discussions）' },
+  { value: 'disqus', label: 'Disqus' },
+];
+
+const fallbackValues: CommentFormValues = {
+  enabled: false,
+  provider: 'none',
+  waline: { serverURL: '' },
+  twikoo: { envId: '' },
+  giscus: { repo: '', repoId: '', category: '', categoryId: '', mapping: 'pathname', lang: 'zh-CN' },
+  disqus: { shortname: '' },
+};
+
+function asObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function toFormValues(raw: Record<string, unknown>): CommentFormValues {
+  const provider = (typeof raw.provider === 'string' ? raw.provider : 'none') as Provider;
+  const waline = asObject(raw.waline);
+  const twikoo = asObject(raw.twikoo);
+  const giscus = asObject(raw.giscus);
+  const disqus = asObject(raw.disqus);
+  return {
+    enabled: raw.enabled === true,
+    provider: providerOptions.some((item) => item.value === provider) ? provider : 'none',
+    waline: { serverURL: typeof waline.serverURL === 'string' ? waline.serverURL : '' },
+    twikoo: { envId: typeof twikoo.envId === 'string' ? twikoo.envId : '' },
+    giscus: {
+      repo: typeof giscus.repo === 'string' ? giscus.repo : '',
+      repoId: typeof giscus.repoId === 'string' ? giscus.repoId : '',
+      category: typeof giscus.category === 'string' ? giscus.category : '',
+      categoryId: typeof giscus.categoryId === 'string' ? giscus.categoryId : '',
+      mapping: typeof giscus.mapping === 'string' ? giscus.mapping : 'pathname',
+      lang: typeof giscus.lang === 'string' ? giscus.lang : 'zh-CN',
+    },
+    disqus: { shortname: typeof disqus.shortname === 'string' ? disqus.shortname : '' },
+  };
+}
 
 export default function CommentsPage() {
-  useDocumentTitle('评论管理');
-  const { message, modal } = App.useApp();
+  useDocumentTitle('评论设置');
+  const { message } = App.useApp();
   const queryClient = useQueryClient();
-  const [filters, setFilters] = useState<AdminCommentQuery>({ page: 1, page_size: 20, keyword: '', status: '' });
-  const [keyword, setKeyword] = useState('');
+  const [form] = Form.useForm<CommentFormValues>();
+  const provider = Form.useWatch('provider', form) ?? 'none';
+  const enabled = Form.useWatch('enabled', form) ?? false;
 
-  const commentsQuery = useQuery({
-    queryKey: ['admin', 'comments', filters],
-    queryFn: () => adminApi.comments(filters),
-    placeholderData: keepPreviousData,
+  const configQuery = useQuery({
+    queryKey: ['admin', 'comments-config'],
+    queryFn: () => adminApi.commentsConfig(),
   });
 
-  const deleteMutation = useMutation({
-    mutationFn: adminApi.deleteComment,
+  useEffect(() => {
+    if (configQuery.data) {
+      form.setFieldsValue(toFormValues(configQuery.data));
+    }
+  }, [configQuery.data, form]);
+
+  const save = useMutation({
+    mutationFn: (values: CommentFormValues) => {
+      const patch: Record<string, unknown> = {
+        enabled: values.enabled,
+        provider: values.provider,
+      };
+      if (values.provider !== 'none') {
+        patch[values.provider] = values[values.provider] ?? {};
+      }
+      return adminApi.updateCommentsConfig(patch);
+    },
     onSuccess: async () => {
-      message.success('评论已删除');
+      message.success('评论配置已保存');
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['admin', 'comments'] }),
-        queryClient.invalidateQueries({ queryKey: ['public', 'comments'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'comments-config'] }),
+        queryClient.invalidateQueries({ queryKey: ['public', 'settings'] }),
       ]);
     },
     onError: (error) => message.error(getErrorMessage(error)),
-  });
-
-  const statusMutation = useMutation({
-    mutationFn: ({ id, status }: { id: number; status: 'pending' | 'approved' }) =>
-      adminApi.setCommentStatus(id, status),
-    onSuccess: async () => {
-      message.success('评论状态已更新');
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['admin', 'comments'] }),
-        queryClient.invalidateQueries({ queryKey: ['public', 'comments'] }),
-      ]);
-    },
-    onError: (error) => message.error(getErrorMessage(error)),
-  });
-
-  const changeFilter = (changes: Partial<AdminCommentQuery>) => setFilters((current) => ({ ...current, page: 1, ...changes }));
-  const confirmDelete = (comment: AdminComment) => modal.confirm({
-    title: '删除这条评论？',
-    content: `「${comment.nickname}」的这条评论及其全部回复都会被永久删除，此操作无法撤销。`,
-    okText: '删除', cancelText: '取消', okButtonProps: { danger: true },
-    onOk: () => deleteMutation.mutateAsync(comment.id).then(() => undefined),
   });
 
   return (
     <div className="admin-page">
       <div className="admin-page-heading">
-        <div><p>CONVERSATIONS</p><h1>评论管理</h1><span>审核开关在「站点设置」中配置；待审核评论只有通过后才会公开显示。</span></div>
-        <span className="admin-count-chip">共 {commentsQuery.data?.total ?? 0} 条</span>
-      </div>
-      <Card className="admin-table-card">
-        <div className="table-filters is-compact">
-          <Input value={keyword} onChange={(event) => setKeyword(event.target.value)} onPressEnter={() => changeFilter({ keyword })} placeholder="搜索昵称、内容、邮箱或 QQ" prefix={<SearchOutlined />} allowClear />
-          <Select
-            value={filters.status || ''}
-            onChange={(status) => changeFilter({ status: status as AdminCommentQuery['status'] })}
-            style={{ width: 140 }}
-            options={[
-              { value: '', label: '全部状态' },
-              { value: 'pending', label: '待审核' },
-              { value: 'approved', label: '已通过' },
-            ]}
-          />
-          <Button type="primary" ghost icon={<SearchOutlined />} onClick={() => changeFilter({ keyword })}>查询</Button>
+        <div>
+          <p>COMMENTS</p>
+          <h1>评论设置</h1>
+          <span>评论数据由第三方服务承载，后端只保存提供方配置与页面级开关。</span>
         </div>
-        <Table<AdminComment>
-          rowKey="id" dataSource={commentsQuery.data?.items} loading={commentsQuery.isLoading} scroll={{ x: 940 }}
-          locale={{ emptyText: '还没有评论' }}
-          pagination={{
-            current: commentsQuery.data?.page || filters.page,
-            pageSize: filters.page_size,
-            total: commentsQuery.data?.total,
-            showSizeChanger: true,
-            showTotal: (total) => `共 ${total} 条`,
-            onChange: (page, page_size) => setFilters((current) => ({ ...current, page, page_size })),
-          }}
-          columns={[
-            {
-              title: '评论', dataIndex: 'content', width: 420,
-              render: (content: string, comment) => (
-                <div className="comment-cell">
-                  <div className="comment-cell-head">
-                    <strong>{comment.nickname}</strong>
-                    {comment.parent_nickname && <Tag color="default">回复 @{comment.parent_nickname}</Tag>}
-                  </div>
-                  <p>{content}</p>
-                </div>
-              ),
-            },
-            {
-              title: '文章', dataIndex: 'post_title', width: 220,
-              render: (title: string, comment) => (
-                <Link className="comment-post-link" to={`/posts/${comment.post_slug}`} target="_blank" rel="noreferrer">{title}</Link>
-              ),
-            },
-            {
-              title: '联系方式', key: 'contact', width: 190,
-              render: (_, comment) => (
-                <div className="comment-contact">
-                  <span>{comment.email}</span>
-                  {comment.qq && <small>QQ {comment.qq}</small>}
-                </div>
-              ),
-            },
-            {
-              title: '时间', dataIndex: 'created_at', width: 130,
-              render: (date: string) => <span className="table-date">{dayjs(date).format('YYYY-MM-DD')}<small>{dayjs(date).format('HH:mm')}</small></span>,
-            },
-            {
-              title: '状态', dataIndex: 'status', width: 100,
-              render: (status: string) => (
-                <Tag color={status === 'approved' ? 'green' : 'orange'}>
-                  {status === 'approved' ? '已通过' : '待审核'}
-                </Tag>
-              ),
-            },
-            {
-              title: '操作', key: 'actions', fixed: 'right', width: 120,
-              render: (_, comment) => (
-                <Space>
-                  {comment.status === 'pending' && (
-                    <Button
-                      type="text"
-                      icon={<CheckOutlined />}
-                      aria-label={`通过 ${comment.nickname} 的评论`}
-                      loading={statusMutation.isPending}
-                      onClick={() => statusMutation.mutate({ id: comment.id, status: 'approved' })}
-                    />
-                  )}
-                  <Button type="text" danger icon={<DeleteOutlined />} aria-label={`删除 ${comment.nickname} 的评论`} onClick={() => confirmDelete(comment)} />
-                </Space>
-              ),
-            },
-          ]}
-        />
+        <Tag color={enabled && provider !== 'none' ? 'green' : 'default'}>
+          {enabled && provider !== 'none' ? '已启用' : '未启用'}
+        </Tag>
+      </div>
+
+      <Alert
+        type="info"
+        showIcon
+        style={{ marginBottom: 16 }}
+        message="评论不在本站存储"
+        description="选择提供方并填写其凭据后，文章页会按配置初始化对应 SDK。切换提供方不会迁移已有评论数据。"
+      />
+
+      <Card className="admin-table-card">
+        <Form<CommentFormValues>
+          form={form}
+          layout="vertical"
+          requiredMark={false}
+          initialValues={fallbackValues}
+          onFinish={(values) => save.mutate(values)}
+          style={{ maxWidth: 720 }}
+        >
+          <Form.Item name="enabled" label="启用评论" valuePropName="checked">
+            <Switch checkedChildren="启用" unCheckedChildren="关闭" />
+          </Form.Item>
+
+          <Form.Item name="provider" label="评论提供方">
+            <Select options={providerOptions} />
+          </Form.Item>
+
+          {provider === 'waline' && (
+            <Form.Item
+              name={['waline', 'serverURL']}
+              label="Waline 服务地址"
+              rules={[{ required: true, message: '请输入 Waline 服务地址' }]}
+              extra="例如 https://waline.example.com"
+            >
+              <Input placeholder="https://waline.example.com" />
+            </Form.Item>
+          )}
+
+          {provider === 'twikoo' && (
+            <Form.Item
+              name={['twikoo', 'envId']}
+              label="Twikoo 环境地址或 envId"
+              rules={[{ required: true, message: '请输入 Twikoo 环境地址' }]}
+              extra="例如 https://twikoo.example.com"
+            >
+              <Input placeholder="https://twikoo.example.com" />
+            </Form.Item>
+          )}
+
+          {provider === 'giscus' && (
+            <>
+              <Form.Item name={['giscus', 'repo']} label="仓库" rules={[{ required: true, message: '请输入仓库，例如 owner/repo' }]}>
+                <Input placeholder="owner/repo" />
+              </Form.Item>
+              <Form.Item name={['giscus', 'repoId']} label="仓库 ID" rules={[{ required: true, message: '请输入 data-repo-id' }]}>
+                <Input placeholder="R_kgDO..." />
+              </Form.Item>
+              <Form.Item name={['giscus', 'category']} label="Discussion 分类" rules={[{ required: true, message: '请输入分类名' }]}>
+                <Input placeholder="General" />
+              </Form.Item>
+              <Form.Item name={['giscus', 'categoryId']} label="分类 ID" rules={[{ required: true, message: '请输入 data-category-id' }]}>
+                <Input placeholder="DIC_kwDO..." />
+              </Form.Item>
+              <Form.Item name={['giscus', 'mapping']} label="页面映射">
+                <Select options={[
+                  { value: 'pathname', label: 'pathname' },
+                  { value: 'url', label: 'url' },
+                  { value: 'title', label: 'title' },
+                  { value: 'og:title', label: 'og:title' },
+                ]} />
+              </Form.Item>
+              <Form.Item name={['giscus', 'lang']} label="语言">
+                <Input placeholder="zh-CN" />
+              </Form.Item>
+            </>
+          )}
+
+          {provider === 'disqus' && (
+            <Form.Item
+              name={['disqus', 'shortname']}
+              label="Disqus shortname"
+              rules={[{ required: true, message: '请输入 Disqus shortname' }]}
+            >
+              <Input placeholder="your-shortname" />
+            </Form.Item>
+          )}
+
+          <Button type="primary" htmlType="submit" icon={<SaveOutlined />} loading={save.isPending}>
+            保存评论配置
+          </Button>
+        </Form>
       </Card>
     </div>
   );
