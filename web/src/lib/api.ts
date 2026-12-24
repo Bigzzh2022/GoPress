@@ -361,6 +361,52 @@ export async function fetchComments(slug: string, params?: { page?: number; page
   };
 }
 
+// 评论由第三方服务承载，前端只读取提供方配置并挂载对应 SDK。
+export interface CommentConfig {
+  enabled: boolean;
+  provider: 'none' | 'waline' | 'twikoo' | 'giscus' | 'disqus' | string;
+  waline: { serverURL?: string };
+  twikoo: { envId?: string };
+  giscus: {
+    repo?: string; repoId?: string; category?: string; categoryId?: string;
+    mapping?: string; lang?: string;
+  };
+  disqus: { shortname?: string };
+}
+
+const commentConfigSchema = z.object({
+  enabled: z.boolean().optional(),
+  provider: z.string().optional(),
+  waline: z.unknown().optional(),
+  twikoo: z.unknown().optional(),
+  giscus: z.unknown().optional(),
+  disqus: z.unknown().optional(),
+});
+
+export async function fetchCommentsConfig(): Promise<CommentConfig> {
+  const raw = commentConfigSchema.parse(await get('/comments/config'));
+  const read = (value: unknown, key: string): string => {
+    const object = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+    const field = object[key];
+    return typeof field === 'string' ? field : '';
+  };
+  return {
+    enabled: raw.enabled === true,
+    provider: raw.provider ?? 'none',
+    waline: { serverURL: read(raw.waline, 'serverURL') },
+    twikoo: { envId: read(raw.twikoo, 'envId') },
+    giscus: {
+      repo: read(raw.giscus, 'repo'),
+      repoId: read(raw.giscus, 'repoId'),
+      category: read(raw.giscus, 'category'),
+      categoryId: read(raw.giscus, 'categoryId'),
+      mapping: read(raw.giscus, 'mapping') || 'pathname',
+      lang: read(raw.giscus, 'lang') || 'zh-CN',
+    },
+    disqus: { shortname: read(raw.disqus, 'shortname') },
+  };
+}
+
 export async function createComment(slug: string, payload: CommentPayload): Promise<CommentItem> {
   // 评论由第三方服务（Waline/Twikoo/Giscus/Disqus）承载，后端不存储评论。
   void slug;

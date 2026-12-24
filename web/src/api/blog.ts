@@ -3,6 +3,7 @@ import {
   fetchArchives,
   fetchCategories,
   fetchComments,
+  fetchCommentsConfig,
   fetchPost,
   fetchPosts,
   fetchProfile,
@@ -23,4 +24,5 @@ export const blogApi = {
   settings: fetchSettings,
   comments: fetchComments,
   createComment,
+  commentsConfig: fetchCommentsConfig,
 };
