@@ -18,8 +18,8 @@ const { Header, Sider, Content } = Layout;
 const menuItems = [
   { key: '/admin', icon: <DashboardOutlined />, label: '工作台' },
   { key: '/admin/posts', icon: <FileTextOutlined />, label: '文章管理' },
-  { key: '/admin/categories', icon: <FolderOutlined />, label: '分类管理' },
-  { key: '/admin/tags', icon: <TagsOutlined />, label: '标签管理' },
+  { key: '/admin/categories', icon: <FolderOutlined />, label: '分类概览' },
+  { key: '/admin/tags', icon: <TagsOutlined />, label: '标签概览' },
   { key: '/admin/comments', icon: <CommentOutlined />, label: '评论设置' },
   { key: '/admin/media', icon: <PictureOutlined />, label: '媒体库' },
   { key: '/admin/update', icon: <CloudSyncOutlined />, label: '检查更新' },

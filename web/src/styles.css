@@ -846,3 +846,24 @@ button:disabled { cursor: not-allowed; }
   align-items: center;
   gap: 8px;
 }
+
+/* 只读分类占比条 */
+.taxonomy-share {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.taxonomy-share span {
+  flex: 1;
+  max-width: 140px;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e65b2f, #f0a07f);
+  min-width: 4px;
+}
+
+.taxonomy-share small {
+  color: #8a8a83;
+  font-size: 12px;
+}
