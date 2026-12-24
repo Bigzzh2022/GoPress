@@ -57,6 +57,7 @@ type Filter struct {
 	Category     string
 	Tag          string
 	Lang         string
+	Status       string // draft / published，空表示不限制
 	Pinned       *bool
 	Search       string
 	Sort         string
@@ -232,6 +233,16 @@ func (m *Manager) List(f Filter) ([]Post, int) {
 		post := m.posts[slug]
 		if !f.IncludeDraft && post.Draft {
 			continue
+		}
+		switch f.Status {
+		case "draft":
+			if !post.Draft {
+				continue
+			}
+		case "published":
+			if post.Draft {
+				continue
+			}
 		}
 		if f.Category != "" && !strings.EqualFold(post.Category, f.Category) {
 			continue
@@ -426,47 +437,63 @@ func (m *Manager) Create(input Input) (Post, error) {
 }
 
 // Update 按 slug 更新文章，支持修改 slug（重命名文件）。
-func (m *Manager) Update(slug string, input Input) (Post, error) {
+// PatchInput 使用指针字段实现真正的部分更新，未出现的字段保持原值。
+type PatchInput struct {
+	Slug        *string    `json:"slug"`
+	Title       *string    `json:"title"`
+	Content     *string    `json:"content"`
+	Description *string    `json:"description"`
+	Image       *string    `json:"image"`
+	Category    *string    `json:"category"`
+	Tags        *[]string  `json:"tags"`
+	Lang        *string    `json:"lang"`
+	Pinned      *bool      `json:"pinned"`
+	Draft       *bool      `json:"draft"`
+	Published   *time.Time `json:"published"`
+}
+
+func (m *Manager) Update(slug string, input PatchInput) (Post, error) {
 	current, err := m.GetAny(slug)
 	if err != nil {
 		return Post{}, err
 	}
 	meta := current.Frontmatter
-	title := strings.TrimSpace(input.Title)
-	if title != "" {
-		meta.Title = title
+	if input.Title != nil && strings.TrimSpace(*input.Title) != "" {
+		meta.Title = strings.TrimSpace(*input.Title)
 	}
-	if input.Frontmatter.Description != "" {
-		meta.Description = input.Frontmatter.Description
+	if input.Description != nil {
+		meta.Description = *input.Description
 	}
-	if input.Frontmatter.Image != "" {
-		meta.Image = input.Frontmatter.Image
+	if input.Image != nil {
+		meta.Image = *input.Image
 	}
-	if input.Frontmatter.Category != "" {
-		meta.Category = input.Frontmatter.Category
+	if input.Category != nil {
+		meta.Category = *input.Category
 	}
-	if input.Frontmatter.Tags != nil {
-		meta.Tags = input.Frontmatter.Tags
+	if input.Tags != nil {
+		meta.Tags = *input.Tags
 	}
-	if input.Frontmatter.Lang != "" {
-		meta.Lang = input.Frontmatter.Lang
+	if input.Lang != nil && *input.Lang != "" {
+		meta.Lang = *input.Lang
 	}
-	// 布尔字段使用指针语义：请求里出现即覆盖。
-	meta.Pinned = input.Frontmatter.Pinned
-	meta.Draft = input.Frontmatter.Draft
-	meta.Comment = input.Frontmatter.Comment
-	if !input.Frontmatter.Published.IsZero() {
-		meta.Published = input.Frontmatter.Published
+	if input.Pinned != nil {
+		meta.Pinned = *input.Pinned
+	}
+	if input.Draft != nil {
+		meta.Draft = *input.Draft
+	}
+	if input.Published != nil && !input.Published.IsZero() {
+		meta.Published = *input.Published
 	}
 	meta.Updated = time.Now()
 
 	body := current.Raw
-	if strings.TrimSpace(input.Content) != "" {
-		body = input.Content
+	if input.Content != nil && strings.TrimSpace(*input.Content) != "" {
+		body = *input.Content
 	}
-	nextSlug := strings.TrimSpace(input.Slug)
-	if nextSlug == "" {
-		nextSlug = slug
+	nextSlug := slug
+	if input.Slug != nil && strings.TrimSpace(*input.Slug) != "" {
+		nextSlug = strings.TrimSpace(*input.Slug)
 	}
 	if nextSlug != slug {
 		if _, err := os.Stat(filepath.Join(m.dir, nextSlug+".md")); err == nil {

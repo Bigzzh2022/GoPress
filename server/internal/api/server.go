@@ -76,10 +76,13 @@ func (s *Server) Router() *gin.Engine {
 
 	admin := api.Group("/admin", middleware.Auth(s.lookupSession), middleware.CSRF())
 	admin.POST("/posts", s.createPost)
+	admin.GET("/posts", s.adminListPosts)
+	admin.GET("/posts/:id", s.adminGetPost)
 	admin.PATCH("/posts/:id", s.updatePost)
 	admin.DELETE("/posts/:id", s.deletePost)
 	admin.GET("/posts/trash", s.trashPosts)
 	admin.POST("/posts/:id/restore", s.restorePost)
+	admin.POST("/markdown/preview", s.previewMarkdown)
 	admin.POST("/dynamics", s.createDynamic)
 	admin.PATCH("/dynamics/:id", s.updateDynamic)
 	admin.DELETE("/dynamics/:id", s.deleteDynamic)

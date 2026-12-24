@@ -163,6 +163,19 @@ export function adaptDetail(raw: RawPost): PostDetail {
   };
 }
 
+// 供后台数据层复用同一套校验与映射逻辑。
+export function parsePostSummary(raw: unknown): PostSummary {
+  return adaptSummary(postSchema.parse(raw));
+}
+
+export function parsePostDetail(raw: unknown): PostDetail {
+  return adaptDetail(postSchema.parse(raw));
+}
+
+export function parsePostPage(raw: unknown): { items: unknown[]; total: number; page: number; pageSize: number } {
+  return pageSchema.parse(raw);
+}
+
 export async function fetchPosts(query: PostQuery): Promise<Paginated<PostSummary>> {
   const page = query.page ?? 1;
   const pageSize = query.page_size ?? 10;

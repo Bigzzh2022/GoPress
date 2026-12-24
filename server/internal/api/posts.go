@@ -93,8 +93,54 @@ func (s *Server) createPost(c *gin.Context) {
 	response.Created(c, detailDTO(post))
 }
 
+func (s *Server) adminListPosts(c *gin.Context) {
+	page, size := pagination(c)
+	status := c.Query("status")
+	if status == "trash" {
+		s.trashPosts(c)
+		return
+	}
+	filter := content.Filter{
+		Page: page, PageSize: size,
+		Category: c.Query("category"), Tag: c.Query("tag"),
+		Search: c.Query("keyword"), Status: status,
+		IncludeDraft: true,
+	}
+	posts, total := s.content.List(filter)
+	items := make([]gin.H, 0, len(posts))
+	for _, post := range posts {
+		items = append(items, summaryDTO(post))
+	}
+	response.OK(c, response.Page{Items: items, Total: int64(total), Page: page, PageSize: size})
+}
+
+func (s *Server) adminGetPost(c *gin.Context) {
+	post, err := s.content.GetAny(c.Param("id"))
+	if err != nil {
+		response.NotFound(c, "文章不存在")
+		return
+	}
+	response.OK(c, detailDTO(post))
+}
+
+func (s *Server) previewMarkdown(c *gin.Context) {
+	var input struct {
+		Content string `json:"content"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.BadRequest(c, "content 不能为空")
+		return
+	}
+	html, err := s.content.Render(input.Content)
+	if err != nil {
+		response.BadRequest(c, "Markdown 渲染失败")
+		return
+	}
+	response.OK(c, gin.H{"html": html})
+}
+
 func (s *Server) updatePost(c *gin.Context) {
-	var input content.Input
+	var input content.PatchInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		response.BadRequest(c, "请求参数校验失败")
 		return

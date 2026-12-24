@@ -55,7 +55,9 @@ func TestCreateUpdateDeleteRestore(t *testing.T) {
 		t.Fatal("expected published post")
 	}
 
-	updated, err := manager.Update(post.Slug, Input{Title: "更新后的标题", Content: "新的正文"})
+	title := "更新后的标题"
+	body := "新的正文"
+	updated, err := manager.Update(post.Slug, PatchInput{Title: &title, Content: &body})
 	if err != nil {
 		t.Fatalf("update: %v", err)
 	}
