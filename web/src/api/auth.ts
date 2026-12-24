@@ -1,14 +1,12 @@
-import { api } from './client';
-import type { ApiResponse, AuthPayload, User } from '../types';
+import { login, logout, restoreSession } from '../lib/admin';
 
+// 认证已迁移到会话令牌（Bearer + X-CSRF-Token），由 lib/admin.ts 统一管理。
 export const authApi = {
-  login: async (email: string, password: string) => {
-    const response = await api.post<ApiResponse<AuthPayload>>('/auth/login', { email, password });
-    return response.data.data;
-  },
-  logout: () => api.post('/auth/logout'),
+  login: (username: string, password: string) => login(username, password),
+  logout: () => logout(),
   me: async () => {
-    const response = await api.get<ApiResponse<User>>('/auth/me');
-    return response.data.data;
+    const session = await restoreSession();
+    if (!session) throw new Error('登录状态已失效，请重新登录');
+    return session.user;
   },
 };

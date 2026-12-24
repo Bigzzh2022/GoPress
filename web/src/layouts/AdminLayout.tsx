@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Avatar, Badge, Dropdown, Drawer, Layout, Menu, Button } from 'antd';
+import { Avatar, Dropdown, Drawer, Layout, Menu, Button } from 'antd';
 import {
   DashboardOutlined, FileTextOutlined, FolderOutlined, TagsOutlined,
   UserOutlined, MenuFoldOutlined, MenuUnfoldOutlined, LogoutOutlined,
@@ -7,8 +7,7 @@ import {
   PictureOutlined, CloudSyncOutlined,
 } from '@ant-design/icons';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { adminApi } from '../api/admin';
+import { useMutation } from '@tanstack/react-query';
 import { authApi } from '../api/auth';
 import { queryClient } from '../app/queryClient';
 import { useAuthStore } from '../stores/authStore';
@@ -19,11 +18,11 @@ const { Header, Sider, Content } = Layout;
 const menuItems = [
   { key: '/admin', icon: <DashboardOutlined />, label: '工作台' },
   { key: '/admin/posts', icon: <FileTextOutlined />, label: '文章管理' },
-  { key: '/admin/categories', icon: <FolderOutlined />, label: '分类管理' },
-  { key: '/admin/tags', icon: <TagsOutlined />, label: '标签管理' },
-  { key: '/admin/comments', icon: <CommentOutlined />, label: '评论管理' },
+  { key: '/admin/categories', icon: <FolderOutlined />, label: '分类概览' },
+  { key: '/admin/tags', icon: <TagsOutlined />, label: '标签概览' },
+  { key: '/admin/comments', icon: <CommentOutlined />, label: '评论设置' },
   { key: '/admin/media', icon: <PictureOutlined />, label: '媒体库' },
-  { key: '/admin/update', icon: <CloudSyncOutlined />, label: '检查更新' },
+  { key: '/admin/update', icon: <CloudSyncOutlined />, label: '站点构建' },
   { key: '/admin/settings', icon: <SettingOutlined />, label: '站点设置' },
   { key: '/admin/profile', icon: <UserOutlined />, label: '个人资料' },
 ];
@@ -66,28 +65,7 @@ export function AdminLayout() {
     },
   });
 
-  const pendingCommentsQuery = useQuery({
-    queryKey: ['admin', 'comments', 'pending-count'],
-    queryFn: () => adminApi.comments({ page: 1, page_size: 1, status: 'pending' }),
-    staleTime: 30 * 1000,
-  });
-  const pendingCount = pendingCommentsQuery.data?.total || 0;
-  const menuGroupsWithBadge = useMemo(() => menuGroups.map((group) => ({
-    ...group,
-    children: group.children.map((item) => item.key === '/admin/comments'
-      ? {
-          ...item,
-          label: (
-            <span className="admin-menu-label">
-              评论管理
-              {pendingCount > 0 && <Badge count={pendingCount} size="small" overflowCount={99} />}
-            </span>
-          ),
-        }
-      : item),
-  })), [pendingCount]);
-
-  const menu = <Menu theme="dark" mode="inline" items={menuGroupsWithBadge} selectedKeys={[selectedKey]} onClick={({ key }) => { navigate(key); setMobileOpen(false); }} />;
+  const menu = <Menu theme="dark" mode="inline" items={menuGroups} selectedKeys={[selectedKey]} onClick={({ key }) => { navigate(key); setMobileOpen(false); }} />;
   const sidebar = <><Link to="/admin" className="admin-brand"><span>G</span>{!sidebarCollapsed && <div>GoPress<small>CONTENT STUDIO</small></div>}</Link>{menu}<div className="admin-sidebar-note">{!sidebarCollapsed && <><span>写作提示</span><p>清晰的表达，始于清晰的思考。</p></>}</div></>;
 
   return (

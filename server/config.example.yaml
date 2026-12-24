@@ -1,0 +1,13 @@
+# Firefly API 服务配置。所有字段都可以用 FIREFLY_ 前缀的环境变量覆盖，
+# 例如 FIREFLY_ADMIN_PASSWORD、FIREFLY_ADDR、FIREFLY_ALLOWED_ORIGINS。
+addr: ":8080"
+data_dir: "data"                 # SQLite、Bleve 索引等运行时数据
+content_dir: "content/posts"     # Markdown 文章目录
+uploads_dir: "uploads"           # 媒体文件目录
+admin_user: "admin"
+admin_password: "change-me"      # 生产环境务必修改
+session_ttl: "12h"
+allowed_origins:
+  - "http://localhost:3000"
+  - "http://127.0.0.1:3000"
+base_url: ""

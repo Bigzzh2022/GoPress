@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Form, Input } from 'antd';
-import { ArrowRightOutlined, LockOutlined, MailOutlined, CheckCircleFilled } from '@ant-design/icons';
+import { ArrowRightOutlined, LockOutlined, UserOutlined, CheckCircleFilled } from '@ant-design/icons';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
 import { authApi } from '../../api/auth';
@@ -8,7 +8,7 @@ import { getErrorMessage } from '../../api/client';
 import { useDocumentTitle } from '../../app/hooks';
 import { useAuthStore } from '../../stores/authStore';
 
-interface LoginValues { email: string; password: string }
+interface LoginValues { username: string; password: string }
 
 export default function LoginPage() {
   useDocumentTitle('后台登录');
@@ -19,12 +19,12 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/admin';
   const login = useMutation({
-    mutationFn: ({ email, password }: LoginValues) => authApi.login(email, password),
+    mutationFn: ({ username, password }: LoginValues) => authApi.login(username, password),
     onSuccess: ({ access_token, user }) => {
       setAuth(access_token, user);
       navigate(from, { replace: true });
     },
-    onError: (reason) => setError(getErrorMessage(reason, '登录失败，请检查邮箱和密码。')),
+    onError: (reason) => setError(getErrorMessage(reason, '登录失败，请检查用户名和密码。')),
   });
 
   if (accessToken) return <Navigate to="/admin" replace />;
@@ -41,13 +41,13 @@ export default function LoginPage() {
           <div className="login-mobile-brand"><span>G</span>GoPress</div>
           <p className="login-form-kicker">WELCOME BACK</p><h2>欢迎回来</h2><p className="login-subtitle">登录内容工作台，继续你的创作。</p>
           <Form form={form} layout="vertical" size="large" onFinish={(values) => { setError(''); login.mutate(values); }} requiredMark={false}>
-            <Form.Item name="email" label="邮箱地址" rules={[{ required: true, message: '请输入邮箱地址' }, { type: 'email', message: '请输入有效的邮箱地址' }]}><Input prefix={<MailOutlined />} placeholder="name@example.com" autoComplete="email" /></Form.Item>
+            <Form.Item name="username" label="用户名" rules={[{ required: true, message: '请输入用户名' }]}><Input prefix={<UserOutlined />} placeholder="admin" autoComplete="username" /></Form.Item>
             <Form.Item name="password" label="密码" rules={[{ required: true, message: '请输入密码' }]}><Input.Password prefix={<LockOutlined />} placeholder="输入你的密码" autoComplete="current-password" /></Form.Item>
             {error && <div className="login-error" role="alert">{error}</div>}
             <Button type="primary" htmlType="submit" block loading={login.isPending} className="login-submit">登录工作台 <ArrowRightOutlined /></Button>
           </Form>
-          {import.meta.env.DEV && <div className="demo-account"><CheckCircleFilled /><div><strong>开发环境</strong><p>账号来自 .env 中的 ADMIN_EMAIL 与 ADMIN_PASSWORD</p></div></div>}
-          <p className="login-security"><LockOutlined /> 通过安全 Cookie 保持会话，访问令牌不会写入本地存储。</p>
+          {import.meta.env.DEV && <div className="demo-account"><CheckCircleFilled /><div><strong>开发环境</strong><p>账号来自 FIREFLY_ADMIN_USER 与 FIREFLY_ADMIN_PASSWORD</p></div></div>}
+          <p className="login-security"><LockOutlined /> 登录后使用会话令牌与 CSRF 双提交校验保护写操作。</p>
         </div>
       </section>
     </main>

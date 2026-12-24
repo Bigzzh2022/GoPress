@@ -1,6 +1,6 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
 
 :root {
   color: #20231f;
@@ -845,4 +845,69 @@ button:disabled { cursor: not-allowed; }
   display: inline-flex;
   align-items: center;
   gap: 8px;
+}
+
+/* 只读分类占比条 */
+.taxonomy-share {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.taxonomy-share span {
+  flex: 1;
+  max-width: 140px;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #e65b2f, #f0a07f);
+  min-width: 4px;
+}
+
+.taxonomy-share small {
+  color: #8a8a83;
+  font-size: 12px;
+}
+
+/* 站点构建日志控制台 */
+.build-console {
+  min-height: 240px;
+  max-height: 420px;
+  margin: 0;
+  padding: 16px 18px;
+  overflow: auto;
+  border-radius: 10px;
+  background: #1d211e;
+  color: #d7e3d5;
+  font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.admin-muted {
+  color: #8a8a83;
+  font-size: 12px;
+}
+
+/* 登录凭据说明 */
+.credential-env {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.credential-env > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.credential-env code {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #f4f5f4;
+  color: #3d463f;
+  font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 13px;
 }

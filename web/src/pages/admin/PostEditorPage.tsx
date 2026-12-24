@@ -11,7 +11,17 @@ import { useUnsavedChanges } from '../../hooks/useUnsavedChanges';
 import { VditorEditor } from '../../components/VditorEditor';
 import type { PostPayload, PostStatus } from '../../types';
 
-type PostFormValues = Omit<PostPayload, 'published_at'> & { published_at?: Dayjs | null };
+type PostFormValues = {
+  title: string;
+  slug: string;
+  excerpt: string;
+  content_md: string;
+  cover_image: string;
+  category_name: string;
+  tag_names: string;
+  status: PostStatus;
+  published_at?: Dayjs | null;
+};
 
 export default function PostEditorPage() {
   const { id } = useParams();
@@ -33,8 +43,6 @@ export default function PostEditorPage() {
   useDocumentTitle(isEdit ? '编辑文章' : '写新文章');
 
   const postQuery = useQuery({ queryKey: ['admin', 'post', postId], queryFn: () => adminApi.post(postId!), enabled: isEdit });
-  const categoriesQuery = useQuery({ queryKey: ['admin', 'categories'], queryFn: adminApi.categories });
-  const tagsQuery = useQuery({ queryKey: ['admin', 'tags'], queryFn: adminApi.tags });
   const save = useMutation({
     mutationFn: (payload: PostPayload) => isEdit ? adminApi.updatePost(postId, payload) : adminApi.createPost(payload),
     onSuccess: async (post) => {
@@ -63,7 +71,20 @@ export default function PostEditorPage() {
   });
 
   const submit = (values: PostFormValues) => {
-    save.mutate({ ...values, excerpt: values.excerpt || '', cover_image: values.cover_image || '', category_id: values.category_id ?? null, tag_ids: values.tag_ids || [], published_at: values.published_at?.toISOString() || null });
+    const tags = values.tag_names.split(/[,，\s]+/).map((tag) => tag.trim()).filter(Boolean);
+    save.mutate({
+      title: values.title,
+      slug: values.slug || '',
+      excerpt: values.excerpt || '',
+      content_md: values.content_md,
+      cover_image: values.cover_image || '',
+      category_id: null,
+      tag_ids: [],
+      status: values.status,
+      published_at: values.published_at?.toISOString() || null,
+      // 新后端按名称写入 frontmatter，适配层会读取这两个扩展字段。
+      ...{ category_name: values.category_name?.trim() || '', tag_names: tags },
+    } as PostPayload);
   };
   const saveWithStatus = (status: PostStatus) => { form.setFieldValue('status', status); form.submit(); };
   const initialValues: PostFormValues | undefined = postQuery.data ? {
@@ -72,8 +93,8 @@ export default function PostEditorPage() {
     excerpt: postQuery.data.excerpt || '',
     content_md: postQuery.data.content_md || '',
     cover_image: postQuery.data.cover_image || '',
-    category_id: postQuery.data.category_id,
-    tag_ids: postQuery.data.tags?.map((tag) => tag.id) || [],
+    category_name: postQuery.data.category?.name || '',
+    tag_names: postQuery.data.tags?.map((tag) => tag.name).join(', ') || '',
     status: postQuery.data.status,
     published_at: postQuery.data.published_at ? dayjs(postQuery.data.published_at) : null,
   } : undefined;
@@ -85,7 +106,7 @@ export default function PostEditorPage() {
   return (
     <div className="admin-page post-editor-page">
       <div className="editor-topbar"><div><Link to="/admin/posts" className="editor-back"><ArrowLeftOutlined /> 返回文章管理</Link><h1>{isEdit ? '编辑文章' : '写新文章'}</h1></div><div><Button icon={<EyeOutlined />} loading={preview.isPending} onClick={() => { const content = form.getFieldValue('content_md') as string; if (!content?.trim()) { message.info('请先写一些内容再预览'); return; } preview.mutate(content); }}>预览</Button><Button type="primary" icon={<SaveOutlined />} loading={save.isPending} onClick={() => form.submit()}>保存文章</Button></div></div>
-      <Form<PostFormValues> key={postId || 'new'} form={form} layout="vertical" requiredMark={false} initialValues={initialValues || { title: '', slug: '', excerpt: '', content_md: '', cover_image: '', category_id: null, tag_ids: [], status: 'draft', published_at: null }} onFinish={submit} onValuesChange={() => setDirty(true)} className="post-form">
+      <Form<PostFormValues> key={postId || 'new'} form={form} layout="vertical" requiredMark={false} initialValues={initialValues || { title: '', slug: '', excerpt: '', content_md: '', cover_image: '', category_name: '', tag_names: '', status: 'draft', published_at: null }} onFinish={submit} onValuesChange={() => setDirty(true)} className="post-form">
         <div className="editor-main">
           <Card className="editor-writing-card">
             <Form.Item name="title" rules={[{ required: true, message: '请输入文章标题' }, { max: 120 }]}><Input className="editor-title-input" placeholder="输入一个清晰、准确的标题…" bordered={false} /></Form.Item>
@@ -100,8 +121,8 @@ export default function PostEditorPage() {
             <div className="editor-publish-actions"><Button block onClick={() => saveWithStatus('draft')}>存为草稿</Button><Button block type="primary" onClick={() => saveWithStatus('published')}>发布文章</Button></div>
           </Card>
           <Card title="内容组织">
-            <Form.Item name="category_id" label="所属分类（可选）"><Select allowClear loading={categoriesQuery.isLoading} placeholder="不选择分类" options={categoriesQuery.data?.map((item) => ({ value: item.id, label: item.name }))} /></Form.Item>
-            <Form.Item name="tag_ids" label="文章标签"><Select mode="multiple" loading={tagsQuery.isLoading} placeholder="选择一个或多个标签" optionFilterProp="label" options={tagsQuery.data?.map((item) => ({ value: item.id, label: item.name }))} /></Form.Item>
+            <Form.Item name="category_name" label="所属分类（可选）" extra="分类由文章 frontmatter 决定，填写名称即可新建分类"><Input placeholder="例如：技术" /></Form.Item>
+            <Form.Item name="tag_names" label="文章标签" extra="多个标签用逗号分隔，例如：Go, React"><Input placeholder="Go, React" /></Form.Item>
             <Form.Item name="excerpt" label="文章摘要" rules={[{ max: 300 }]}><Input.TextArea rows={5} maxLength={300} showCount placeholder="用于文章列表和搜索结果，建议 80–120 字" /></Form.Item>
             <Form.Item name="cover_image" label="封面地址（可选）"><Input placeholder="留空时使用内置图形封面" /></Form.Item>
           </Card>

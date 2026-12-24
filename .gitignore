@@ -28,3 +28,8 @@ web/coverage/
 
 # Local planning artifacts
 .trae/
+
+# Firefly Go 服务运行时数据
+server/data/
+server/uploads/
+server/config.yaml

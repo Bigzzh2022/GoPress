@@ -2,7 +2,7 @@ import { useState, type Key } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Card, Input, Select, Space, Table, Tabs, Tag } from 'antd';
 import { CheckCircleOutlined, DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import { adminApi } from '../../api/admin';
 import { getErrorMessage } from '../../api/client';
@@ -16,7 +16,12 @@ export default function AdminPostsPage() {
   const navigate = useNavigate();
   const { message, modal } = App.useApp();
   const queryClient = useQueryClient();
-  const [filters, setFilters] = useState<AdminPostQuery>({ page: 1, page_size: 10, keyword: '', status: '', category: '' });
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState<AdminPostQuery>(() => ({
+    page: 1, page_size: 10, keyword: '', status: '',
+    category: searchParams.get('category') || '',
+    tag: searchParams.get('tag') || '',
+  }));
   const [keyword, setKeyword] = useState('');
   const [selectedKeys, setSelectedKeys] = useState<Key[]>([]);
   const isTrash = filters.status === 'trash';
@@ -24,6 +29,7 @@ export default function AdminPostsPage() {
 
   const postsQuery = useQuery({ queryKey: ['admin', 'posts', filters], queryFn: () => adminApi.posts(filters), placeholderData: keepPreviousData });
   const categoriesQuery = useQuery({ queryKey: ['admin', 'categories'], queryFn: adminApi.categories });
+  const tagsQuery = useQuery({ queryKey: ['admin', 'tags'], queryFn: adminApi.tags });
   const dashboardQuery = useQuery({ queryKey: ['admin', 'dashboard'], queryFn: adminApi.dashboard });
   const dashboard = dashboardQuery.data;
 
@@ -127,7 +133,8 @@ export default function AdminPostsPage() {
         <Tabs className="admin-list-tabs" activeKey={filters.status || ''} onChange={(key) => changeFilter({ status: key as AdminPostQuery['status'] })} items={tabItems} />
         <div className="table-filters">
           <Input value={keyword} onChange={(event) => setKeyword(event.target.value)} onPressEnter={() => changeFilter({ keyword })} placeholder="搜索文章标题或摘要" prefix={<SearchOutlined />} allowClear />
-          <Select value={filters.category} onChange={(category) => changeFilter({ category })} options={[{ value: '', label: '全部分类' }, ...(categoriesQuery.data?.map((item) => ({ value: item.slug, label: item.name })) || [])]} aria-label="筛选文章分类" />
+          <Select value={filters.category} onChange={(category) => changeFilter({ category })} options={[{ value: '', label: '全部分类' }, ...(categoriesQuery.data?.map((item) => ({ value: item.name, label: item.name })) || [])]} aria-label="筛选文章分类" />
+          <Select value={filters.tag} onChange={(tag) => changeFilter({ tag })} options={[{ value: '', label: '全部标签' }, ...(tagsQuery.data?.map((item) => ({ value: item.name, label: `#${item.name}` })) || [])]} aria-label="筛选文章标签" />
           <Button type="primary" ghost icon={<SearchOutlined />} onClick={() => changeFilter({ keyword })}>查询</Button>
         </div>
         {selectedIds.length > 0 && (
