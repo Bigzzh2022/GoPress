@@ -26,7 +26,7 @@ jobs:
         include:
           - name: api
             context: ./server
-            dockerfile: Dockerfile
+            dockerfile: server/Dockerfile
           - name: web
             context: .
             dockerfile: deploy/frontend.Dockerfile
