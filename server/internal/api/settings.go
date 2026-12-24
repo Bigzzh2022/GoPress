@@ -84,6 +84,46 @@ func (s *Server) effectiveConfig(key string) (map[string]any, error) {
 	return effective, nil
 }
 
+// publicConfigKeys 是前台渲染所需的配置分区；管理向配置不对匿名用户暴露。
+var publicConfigKeys = []string{
+	"site", "profile", "navbar", "sidebar", "backgroundWallpaper",
+	"announcement", "displaySettings", "comment", "musicPlayer",
+	"friends", "dynamic", "gallery", "font", "license", "coverImage",
+}
+
+func (s *Server) publicConfigs(c *gin.Context) {
+	result := make(map[string]any, len(publicConfigKeys))
+	for _, key := range publicConfigKeys {
+		effective, err := s.effectiveConfig(key)
+		if err != nil {
+			continue
+		}
+		result[key] = effective
+	}
+	response.OK(c, result)
+}
+
+func (s *Server) publicConfig(c *gin.Context) {
+	key := c.Param("key")
+	allowed := false
+	for _, item := range publicConfigKeys {
+		if item == key {
+			allowed = true
+			break
+		}
+	}
+	if !allowed {
+		response.NotFound(c, "配置模块不存在")
+		return
+	}
+	effective, err := s.effectiveConfig(key)
+	if err != nil {
+		response.Internal(c)
+		return
+	}
+	response.OK(c, effective)
+}
+
 func (s *Server) listConfigs(c *gin.Context) {
 	overridden := map[string]bool{}
 	rows, err := s.db.DB.Query(`SELECT key FROM configs`)

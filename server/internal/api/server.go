@@ -71,6 +71,8 @@ func (s *Server) Router() *gin.Engine {
 	api.POST("/stats/view", s.recordView)
 	api.GET("/public/post-meta", s.postMeta)
 	api.GET("/public/site-stats", s.siteStats)
+	api.GET("/public/configs", s.publicConfigs)
+	api.GET("/public/configs/:key", s.publicConfig)
 
 	admin := api.Group("/admin", middleware.Auth(s.lookupSession), middleware.CSRF())
 	admin.POST("/posts", s.createPost)

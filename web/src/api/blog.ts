@@ -1,37 +1,26 @@
-import { api } from './client';
-import type {
-  ApiResponse,
-  ArchiveYear,
-  Category,
-  CommentItem,
-  CommentList,
-  CommentPayload,
-  Paginated,
-  PostDetail,
-  PostQuery,
-  PostSummary,
-  PublicUser,
-  SiteSettings,
-  Tag,
-} from '../types';
+import {
+  createComment,
+  fetchArchives,
+  fetchCategories,
+  fetchComments,
+  fetchPost,
+  fetchPosts,
+  fetchProfile,
+  fetchRelated,
+  fetchSettings,
+  fetchTags,
+} from '../lib/api';
 
-const unwrap = <T,>(promise: Promise<{ data: ApiResponse<T> }>) =>
-  promise.then((response) => response.data.data);
-
+// 公开站点的数据访问统一走 lib/api.ts（axios + Zod + 新接口契约）。
 export const blogApi = {
-  posts: (params: PostQuery) =>
-    unwrap(api.get<ApiResponse<Paginated<PostSummary>>>('/posts', { params })),
-  post: (slug: string) =>
-    unwrap(api.get<ApiResponse<PostDetail>>(`/posts/${encodeURIComponent(slug)}`)),
-  related: (slug: string) =>
-    unwrap(api.get<ApiResponse<PostSummary[]>>(`/posts/${encodeURIComponent(slug)}/related`)),
-  categories: () => unwrap(api.get<ApiResponse<Category[]>>('/categories')),
-  tags: () => unwrap(api.get<ApiResponse<Tag[]>>('/tags')),
-  archives: () => unwrap(api.get<ApiResponse<ArchiveYear[]>>('/archives')),
-  profile: () => unwrap(api.get<ApiResponse<PublicUser>>('/profile')),
-  settings: () => unwrap(api.get<ApiResponse<SiteSettings>>('/settings')),
-  comments: (slug: string, params?: { page?: number; page_size?: number }) =>
-    unwrap(api.get<ApiResponse<CommentList>>(`/posts/${encodeURIComponent(slug)}/comments`, { params })),
-  createComment: (slug: string, payload: CommentPayload) =>
-    unwrap(api.post<ApiResponse<CommentItem>>(`/posts/${encodeURIComponent(slug)}/comments`, payload)),
+  posts: fetchPosts,
+  post: fetchPost,
+  related: fetchRelated,
+  categories: fetchCategories,
+  tags: fetchTags,
+  archives: fetchArchives,
+  profile: fetchProfile,
+  settings: fetchSettings,
+  comments: fetchComments,
+  createComment,
 };
