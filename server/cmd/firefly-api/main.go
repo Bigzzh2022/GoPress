@@ -18,9 +18,15 @@ import (
 	"firefly/internal/store"
 )
 
+var (
+	version   = "dev"
+	commit    = "unknown"
+	buildTime = "unknown"
+)
+
 func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo})).
-		With("service", "firefly-api")
+		With("service", "firefly-api", "version", version, "commit", commit, "builtAt", buildTime)
 	if err := run(logger); err != nil {
 		logger.Error("server exited", "error", err)
 		os.Exit(1)

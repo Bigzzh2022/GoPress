@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
-# GoPress 一键部署脚本（Linux + Docker Compose，IP + HTTP）
+# Firefly 一键部署脚本（Linux + Docker Compose，IP + HTTP）
 #
 # 用法：
 #   sudo bash deploy.sh
-#   sudo ADMIN_EMAIL=you@example.com bash deploy.sh
+#   sudo FIREFLY_ADMIN_USER=admin FIREFLY_ADMIN_PASSWORD=... bash deploy.sh
 #
 # 可选环境变量：
-#   APP_DIR=/opt/gopress        部署目录
-#   PUBLIC_PORT=3000            对外端口
-#   PUBLIC_IP=1.2.3.4           公网 IP（默认自动检测）
-#   ADMIN_EMAIL=...             管理员邮箱
-#   SEED_DEMO=false             是否写入演示文章
-#   SKIP_DOCKER_INSTALL=1       禁止自动安装 Docker
-#   USE_PREBUILT=0              改为从源码本地构建（默认拉取 GHCR 预构建镜像）
+#   APP_DIR=/opt/firefly         部署目录
+#   PUBLIC_PORT=3000             对外端口
+#   PUBLIC_IP=1.2.3.4            公网 IP（默认自动检测）
+#   FIREFLY_ADMIN_USER=admin     管理员用户名
+#   FIREFLY_ADMIN_PASSWORD=...   管理员密码（不传则自动生成）
+#   SKIP_DOCKER_INSTALL=1        禁止自动安装 Docker
+#   USE_PREBUILT=0               改为从源码本地构建（默认拉取 GHCR 预构建镜像）
 set -Eeuo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/Bigzzh2022/GoPress.git}"
 BRANCH="${BRANCH:-main}"
-APP_DIR="${APP_DIR:-/opt/gopress}"
+APP_DIR="${APP_DIR:-/opt/firefly}"
 PUBLIC_PORT="${PUBLIC_PORT:-3000}"
-ADMIN_EMAIL="${ADMIN_EMAIL:-}"
-SEED_DEMO="${SEED_DEMO:-false}"
+FIREFLY_ADMIN_USER="${FIREFLY_ADMIN_USER:-admin}"
+FIREFLY_ADMIN_PASSWORD="${FIREFLY_ADMIN_PASSWORD:-}"
 SKIP_DOCKER_INSTALL="${SKIP_DOCKER_INSTALL:-0}"
 USE_PREBUILT="${USE_PREBUILT:-1}"
 
@@ -127,38 +127,18 @@ if [[ -f "$ENV_FILE" ]]; then
   # shellcheck disable=SC1090
   . "$ENV_FILE"
   set +a
-  ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"
-  ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
-  if [[ "${CORS_ORIGINS:-}" != "http://${PUBLIC_IP}:${PUBLIC_PORT}" ]]; then
-    log "提示：现有 CORS_ORIGINS=${CORS_ORIGINS:-未设置}，如访问地址变化请同步修改 .env"
-  fi
+  FIREFLY_ADMIN_USER="${FIREFLY_ADMIN_USER:-admin}"
+  FIREFLY_ADMIN_PASSWORD="${FIREFLY_ADMIN_PASSWORD:-}"
 else
   log "生成配置：$ENV_FILE"
-  if [[ -z "$ADMIN_EMAIL" && -t 0 ]]; then
-    read -r -p "管理员邮箱 [admin@example.com]: " ADMIN_EMAIL || true
+  if [[ -z "$FIREFLY_ADMIN_PASSWORD" ]]; then
+    FIREFLY_ADMIN_PASSWORD="$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | head -c 18)"
   fi
-  ADMIN_EMAIL="${ADMIN_EMAIL:-admin@example.com}"
-  [[ "$ADMIN_EMAIL" == *@*.* ]] || die "管理员邮箱格式不正确：$ADMIN_EMAIL"
-  ADMIN_PASSWORD="Gp!9$(openssl rand -hex 10)"
   cat >"$ENV_FILE" <<EOF
 # 由 deploy/deploy.sh 生成于 $(date -Iseconds)
-MYSQL_ROOT_PASSWORD=$(openssl rand -hex 32)
-MYSQL_DATABASE=gopress
-MYSQL_USER=gopress
-MYSQL_PASSWORD=$(openssl rand -hex 24)
-JWT_SECRET=$(openssl rand -hex 32)
-REDIS_PASSWORD=
-REDIS_DB=0
-CORS_ORIGINS=http://${PUBLIC_IP}:${PUBLIC_PORT}
-TRUSTED_PROXIES=172.16.0.0/12
-COOKIE_SECURE=false
-UPLOAD_MAX_MB=64
-ADMIN_NAME=GoPress Admin
-ADMIN_EMAIL=${ADMIN_EMAIL}
-ADMIN_PASSWORD=${ADMIN_PASSWORD}
-SEED_DEMO=${SEED_DEMO}
-GITHUB_REPO=Bigzzh2022/GoPress
-GITHUB_BRANCH=main
+FIREFLY_ADMIN_USER=${FIREFLY_ADMIN_USER}
+FIREFLY_ADMIN_PASSWORD=${FIREFLY_ADMIN_PASSWORD}
+FIREFLY_SESSION_TTL=12h
 GOPRESS_TAG=latest
 EOF
   chmod 600 "$ENV_FILE"
@@ -208,13 +188,13 @@ fi
 cat <<EOF
 
 ========================================
- GoPress 部署完成
+ Firefly 部署完成
 ========================================
  访问地址：http://${PUBLIC_IP}:${PUBLIC_PORT}
  后台地址：http://${PUBLIC_IP}:${PUBLIC_PORT}/admin
- 管理员邮箱：${ADMIN_EMAIL}
- 管理员密码：见 ${ENV_FILE} 中的 ADMIN_PASSWORD
- 查看命令：grep '^ADMIN_PASSWORD=' ${ENV_FILE}
+ 管理员用户名：${FIREFLY_ADMIN_USER}
+ 管理员密码：见 ${ENV_FILE} 中的 FIREFLY_ADMIN_PASSWORD
+ 查看命令：grep '^FIREFLY_ADMIN_PASSWORD=' ${ENV_FILE}
 
  常用命令：
    cd ${APP_DIR}
@@ -223,11 +203,11 @@ cat <<EOF
    docker compose pull && docker compose up -d   # 更新到最新镜像
 
  如果浏览器无法访问，请在云厂商安全组放行 TCP ${PUBLIC_PORT}。
- 管理员密码只在首次初始化时生效，登录后请立即修改。
+ 文章内容位于 ${APP_DIR} 的 firefly_content 卷（content/posts 目录）。
 ========================================
 
 EOF
 
 if [[ "$NEW_ENV" == "1" ]]; then
-  printf '初始管理员密码：%s（请登录后立即修改）\n\n' "$ADMIN_PASSWORD"
+  printf '初始管理员密码：%s（请妥善保存）\n\n' "$FIREFLY_ADMIN_PASSWORD"
 fi

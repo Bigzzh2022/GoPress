@@ -1,0 +1,6 @@
+.git
+bin
+data
+uploads
+*.log
+config.yaml
