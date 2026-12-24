@@ -889,3 +889,25 @@ button:disabled { cursor: not-allowed; }
   color: #8a8a83;
   font-size: 12px;
 }
+
+/* 登录凭据说明 */
+.credential-env {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.credential-env > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.credential-env code {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #f4f5f4;
+  color: #3d463f;
+  font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 13px;
+}
