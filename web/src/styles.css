@@ -867,3 +867,25 @@ button:disabled { cursor: not-allowed; }
   color: #8a8a83;
   font-size: 12px;
 }
+
+/* 站点构建日志控制台 */
+.build-console {
+  min-height: 240px;
+  max-height: 420px;
+  margin: 0;
+  padding: 16px 18px;
+  overflow: auto;
+  border-radius: 10px;
+  background: #1d211e;
+  color: #d7e3d5;
+  font-family: "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.admin-muted {
+  color: #8a8a83;
+  font-size: 12px;
+}

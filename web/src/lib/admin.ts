@@ -414,11 +414,61 @@ export const adminApi = {
     return { id, original_name: raw.filename, url: raw.url, mime_type: raw.mime, size: raw.size, created_at: raw.createdAt };
   },
   deleteMedia: (id: number) => request({ method: 'DELETE', url: `/admin/media/${encodeURIComponent(mediaIdOf(id))}` }),
-  checkUpdate: (force = false): Promise<UpdateStatus> => {
-    void force;
-    return unsupported<UpdateStatus>('版本检查已由站点构建替代，请在“检查更新”页使用站点构建');
+  siteStatus: async (): Promise<SiteBuildStatus> => {
+    const data = await request<Record<string, unknown>>({ method: 'GET', url: '/admin/site/status' });
+    return {
+      building: Boolean(data.building),
+      lastBuildAt: typeof data.lastBuildAt === 'string' ? data.lastBuildAt : null,
+      lastBuildSuccess: Boolean(data.lastBuildSuccess),
+      postCount: Number(data.postCount ?? 0),
+      draftCount: Number(data.draftCount ?? 0),
+    };
   },
+  startBuild: () => request<{ buildId: string }>({ method: 'POST', url: '/admin/site/build' }),
 };
+
+export interface SiteBuildStatus {
+  building: boolean;
+  lastBuildAt: string | null;
+  lastBuildSuccess: boolean;
+  postCount: number;
+  draftCount: number;
+}
+
+// SSE 需要携带 Bearer 令牌，EventSource 无法设置请求头，改用 fetch 流式读取。
+export async function streamBuildLogs(
+  buildId: string,
+  handlers: { onLine: (line: string) => void; onDone: () => void },
+  signal: AbortSignal,
+): Promise<void> {
+  const response = await fetch(`${baseURL}/admin/site/build/${encodeURIComponent(buildId)}/logs`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    signal,
+  });
+  if (!response.ok || !response.body) throw new ApiError('无法连接构建日志流', 10008, response.status);
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let boundary = buffer.indexOf('\n\n');
+    while (boundary >= 0) {
+      const chunk = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      for (const row of chunk.split('\n')) {
+        if (row.startsWith('data: ')) handlers.onLine(row.slice(6));
+      }
+      if (chunk.includes('event: done')) {
+        handlers.onDone();
+        return;
+      }
+      boundary = buffer.indexOf('\n\n');
+    }
+  }
+  handlers.onDone();
+}
 
 function hash(value: string): number {
   let result = 0;

@@ -22,7 +22,7 @@ const menuItems = [
   { key: '/admin/tags', icon: <TagsOutlined />, label: '标签概览' },
   { key: '/admin/comments', icon: <CommentOutlined />, label: '评论设置' },
   { key: '/admin/media', icon: <PictureOutlined />, label: '媒体库' },
-  { key: '/admin/update', icon: <CloudSyncOutlined />, label: '检查更新' },
+  { key: '/admin/update', icon: <CloudSyncOutlined />, label: '站点构建' },
   { key: '/admin/settings', icon: <SettingOutlined />, label: '站点设置' },
   { key: '/admin/profile', icon: <UserOutlined />, label: '个人资料' },
 ];
