@@ -19,7 +19,7 @@ export function ProtectedRoute() {
     }
   }, [token, authReady, setAuth, setAuthReady]);
 
-  if (!authReady) return <div className="admin-boot"><Spin size="large" tip="正在恢复登录状态" /></div>;
+  if (!authReady) return <div className="admin-boot"><Spin size="large" fullscreen tip="正在恢复登录状态" /></div>;
   if (!token) return <Navigate to="/admin/login" replace state={{ from: location }} />;
   return <Outlet />;
 }

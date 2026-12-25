@@ -635,3 +635,47 @@ func TestCommentArtalkTwikooFieldsAndTypeAlias(t *testing.T) {
 		t.Fatalf("javascript: twikoo jsUrl must be rejected with 422, got %d", status)
 	}
 }
+
+func TestLive2DEmptyModelRoundtripAndValidation(t *testing.T) {
+	app := newTestApp(t)
+	token, csrf := app.login(t)
+	headers := map[string]string{"Authorization": "Bearer " + token, "X-CSRF-Token": csrf}
+
+	// 空数组模型与 null 模型都表示未配置，保存不应报错（防止前端默认空数组往返触发 422）。
+	status, payload := app.request(t, http.MethodPut, "/api/v1/admin/site/settings", map[string]any{
+		"live2dWidget": map[string]any{"enable": false, "model": []any{}},
+	}, headers)
+	if status != http.StatusOK {
+		t.Fatalf("empty Live2D model array should save cleanly: %d %v", status, payload)
+	}
+	live2d := payload["data"].(map[string]any)["live2dWidget"].(map[string]any)
+	if live2d["enable"].(bool) {
+		t.Fatalf("live2dWidget enable should stay false")
+	}
+
+	// null 同样允许。
+	status, _ = app.request(t, http.MethodPut, "/api/v1/admin/site/settings", map[string]any{
+		"live2dWidget": map[string]any{"model": nil},
+	}, headers)
+	if status != http.StatusOK {
+		t.Fatalf("null Live2D model should save cleanly: %d", status)
+	}
+
+	// 超过 10 个模型与非白名单路径协议仍必须拒绝。
+	eleven := make([]any, 11)
+	for i := range eleven {
+		eleven[i] = map[string]any{"path": "/model.json"}
+	}
+	status, _ = app.request(t, http.MethodPut, "/api/v1/admin/site/settings", map[string]any{
+		"live2dWidget": map[string]any{"model": eleven},
+	}, headers)
+	if status != http.StatusUnprocessableEntity {
+		t.Fatalf("11 Live2D models must be rejected with 422, got %d", status)
+	}
+	status, _ = app.request(t, http.MethodPut, "/api/v1/admin/site/settings", map[string]any{
+		"live2dWidget": map[string]any{"model": []any{map[string]any{"path": "javascript:alert(1)"}}},
+	}, headers)
+	if status != http.StatusUnprocessableEntity {
+		t.Fatalf("javascript: Live2D model path must be rejected with 422, got %d", status)
+	}
+}

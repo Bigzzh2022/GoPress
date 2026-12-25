@@ -189,4 +189,17 @@ describe('接口适配与集中配置契约', () => {
     expect(restored).toEqual(custom);
     expect(custom.theme).not.toEqual(defaultThemeConfig);
   });
+
+  it('Live2D 未配置模型时序列化为 null，且与后端 null/[] 两种存储均往返一致', () => {
+    const base = adaptSettings({});
+    const next = { ...base, theme: { ...base.theme, live2d: { ...base.theme.live2d, models: [] } } };
+    const modules = settingsToModules(next) as Record<string, Record<string, unknown>>;
+    expect(modules.live2dWidget.model).toBeNull();
+    expect(adaptSettings(modules)).toEqual(next);
+
+    const fromNull = adaptSettings({ ...modules, live2dWidget: { ...modules.live2dWidget, model: null } });
+    const fromEmptyArray = adaptSettings({ ...modules, live2dWidget: { ...modules.live2dWidget, model: [] } });
+    expect(fromNull.theme.live2d.models).toEqual([]);
+    expect(fromEmptyArray.theme.live2d.models).toEqual([]);
+  });
 });

@@ -34,3 +34,4 @@ web/coverage/
 server/data/
 server/uploads/
 server/config.yaml
+server/content/trash/

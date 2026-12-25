@@ -300,8 +300,9 @@ func validateLive2DModel(raw any) error {
 	case map[string]any:
 		return checkOne(typed)
 	case []any:
-		if len(typed) == 0 || len(typed) > 10 {
-			return errors.New("Live2D 模型数组需包含 1–10 个模型")
+		// 空数组与 nil 一样表示“未配置模型”（前端默认 models 为空数组 []），最多 10 个。
+		if len(typed) > 10 {
+			return errors.New("Live2D 模型数组最多包含 10 个模型")
 		}
 		for _, item := range typed {
 			m, ok := item.(map[string]any)

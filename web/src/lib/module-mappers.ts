@@ -885,7 +885,8 @@ export function serializeExtraThemeModules(t: ExtraThemeModules): Record<string,
     },
     live2dWidget: {
       enable: t.live2d.enable,
-      model: t.live2d.models.map((m) => ({ ...m })),
+      // 未配置模型时写回 null（与后端默认值一致）；后端同时兼容 null 与空数组。
+      model: t.live2d.models.length ? t.live2d.models.map((m) => ({ ...m })) : null,
       position: t.live2d.position, size: { ...t.live2d.size },
       primaryColor: t.live2d.primaryColor, transitionDuration: t.live2d.transitionDuration,
       transitionType: t.live2d.transitionType,
