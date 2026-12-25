@@ -1,25 +1,26 @@
-.PHONY: dev-api dev-web seed test build docker-up docker-down docker-logs
+.PHONY: dev-api dev-web test vet build docker-up docker-down docker-logs
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 COMMIT ?= $(shell git rev-parse HEAD 2>/dev/null || echo unknown)
 BUILD_TIME ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
-LDFLAGS := -X gopress/internal/buildinfo.Version=$(VERSION) -X gopress/internal/buildinfo.Commit=$(COMMIT) -X gopress/internal/buildinfo.BuildTime=$(BUILD_TIME)
+LDFLAGS := -X main.version=$(VERSION) -X main.commit=$(COMMIT) -X main.buildTime=$(BUILD_TIME)
 
 dev-api:
-	go run ./cmd/server
+	go -C server run ./cmd/firefly-api
 
 dev-web:
 	npm --prefix web run dev
 
-seed:
-	go run ./cmd/seed
-
 test:
-	go test ./...
+	go -C server test ./...
 	npm --prefix web test -- --run
 
+vet:
+	go -C server vet ./...
+	npm --prefix web run typecheck
+
 build:
-	go build -trimpath -ldflags="$(LDFLAGS)" ./cmd/server ./cmd/seed
+	go -C server build -trimpath -ldflags="$(LDFLAGS)" -o data/bin/firefly-api ./cmd/firefly-api
 	npm --prefix web run build
 
 docker-up:

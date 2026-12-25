@@ -36,10 +36,12 @@ export default function AboutPage() {
                 </a>
               );
             })}
-            <Link className="ff-profile-link" to="/archive">
-              <FfIcon name="archive" size={17} />
-              文章归档
-            </Link>
+            {theme.features.archive && (
+              <Link className="ff-profile-link" to="/archive">
+                <FfIcon name="archive" size={17} />
+                文章归档
+              </Link>
+            )}
           </div>
         </div>
       </section>

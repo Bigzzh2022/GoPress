@@ -15,6 +15,18 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
       },
+      '/rss.xml': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+      '/atom.xml': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+      '/llms.txt': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
     },
   },
   build: {

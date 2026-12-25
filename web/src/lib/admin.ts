@@ -1,35 +1,32 @@
 import axios, { type AxiosRequestConfig } from 'axios';
 
 import type {
-  AdminComment,
-  AdminCommentQuery,
   AdminPostQuery,
-  AuthPayload,
-  BatchAction,
   Category,
   DashboardData,
   MediaItem,
   MediaQuery,
   Paginated,
-  PasswordPayload,
   PostDetail,
   PostPayload,
   PostStatus,
   PostSummary,
   SiteSettings,
+  SyncTask,
   Tag,
+  TaxonomyDeleteOptions,
+  UpdateOverview,
   UpdateStatus,
-  User,
-} from '../types';
+  } from '../types';
 import {
   ApiError,
-  fetchProfile,
-  fetchSettings,
-  fetchCategories,
-  fetchTags,
+  adaptSettings,
+  parseAdminCategories,
+  parseAdminTags,
   parsePostDetail,
   parsePostPage,
   parsePostSummary,
+  settingsToModules,
 } from './api';
 
 const baseURL = (import.meta.env?.VITE_API_BASE as string | undefined) ?? '/api/v1';
@@ -106,7 +103,12 @@ export function hasSession(): boolean {
   return Boolean(token);
 }
 
-export async function login(username: string, password: string): Promise<AuthPayload> {
+export interface SessionInfo {
+  token: string;
+  username: string;
+}
+
+export async function login(username: string, password: string): Promise<SessionInfo> {
   const data = await request<{ token: string; csrfToken: string; expiresAt: string }>({
     method: 'POST', url: '/auth/login', data: { username, password },
   });
@@ -114,13 +116,10 @@ export async function login(username: string, password: string): Promise<AuthPay
   csrfToken = data.csrfToken;
   writeStorage(TOKEN_KEY, token);
   writeStorage(CSRF_KEY, csrfToken);
-  return {
-    access_token: token,
-    user: { id: 1, name: username, email: '', avatar: '', bio: '', role: 'admin' },
-  };
+  return { token: data.token, username };
 }
 
-export async function restoreSession(): Promise<AuthPayload | null> {
+export async function restoreSession(): Promise<SessionInfo | null> {
   if (!token) return null;
   try {
     const data = await request<{ authenticated: boolean; username: string; csrfToken: string }>({
@@ -128,10 +127,7 @@ export async function restoreSession(): Promise<AuthPayload | null> {
     });
     csrfToken = data.csrfToken;
     writeStorage(CSRF_KEY, csrfToken);
-    return {
-      access_token: token,
-      user: { id: 1, name: data.username, email: '', avatar: '', bio: '', role: 'admin' },
-    };
+    return { token, username: data.username };
   } catch {
     clearSession();
     return null;
@@ -146,7 +142,7 @@ export async function logout(): Promise<void> {
   }
 }
 
-// 新后端以 slug 作为文章主键，这里保留旧页面使用的数字 ID 映射。
+// 新后端以 slug 作为文章主键；同时通过 slug 哈希映射保持既有数字路由可用。
 const postIds = new Map<number, string>();
 const mediaIds = new Map<number, string>();
 
@@ -154,10 +150,22 @@ function rememberPost(post: PostSummary | PostDetail) {
   postIds.set(post.id, post.slug);
 }
 
-function slugOf(id: number): string {
-  const slug = postIds.get(id);
-  if (!slug) throw new ApiError('文章标识已失效，请刷新列表后重试', 10004, 404);
-  return slug;
+async function slugOf(id: number): Promise<string> {
+  const cached = postIds.get(id);
+  if (cached) return cached;
+  // 页面刷新或直接打开 /admin/posts/:id/edit 时内存映射为空，分页查找对应的 slug。
+  for (let page = 1; page <= 20; page += 1) {
+    const payload = parsePostPage(await request({
+      method: 'GET', url: '/admin/posts', params: { page, pageSize: 100 },
+    }));
+    for (const item of payload.items) {
+      const post = parsePostSummary(item);
+      rememberPost(post);
+      if (post.id === id) return post.slug;
+    }
+    if (payload.items.length === 0 || page * payload.pageSize >= payload.total) break;
+  }
+  throw new ApiError('文章不存在或已被移除，请返回文章列表重试', 10004, 404);
 }
 
 function rememberMedia(id: number, rawId: string) {
@@ -170,55 +178,83 @@ function mediaIdOf(id: number): string {
   return raw;
 }
 
-type EditorPayload = PostPayload & { category_name?: string; tag_names?: string[] };
+export interface PostExtraFields {
+  password?: string;
+  clear_password?: boolean;
+  password_hint?: string;
+  author?: string;
+  series?: string;
+  series_order?: number | null;
+  license_name?: string;
+  license_url?: string;
+  source_link?: string;
+}
+
+export type EditorPayload = PostPayload & { category_name?: string; tag_names?: string[] } & PostExtraFields;
 
 function createBody(payload: EditorPayload) {
+  const byName = payload.category_name !== undefined || payload.tag_names !== undefined;
   return {
     slug: payload.slug || undefined,
     title: payload.title,
     content: payload.content_md,
-    frontmatter: {
-      description: payload.excerpt,
-      image: payload.cover_image,
-      category: payload.category_name ?? '',
-      tags: payload.tag_names ?? [],
-      draft: payload.status === 'draft',
-      published: payload.published_at || undefined,
-    },
+    ...(byName ? {} : { category_id: payload.category_id, tag_ids: payload.tag_ids ?? [] }),
+    category: payload.category_name ?? '',
+    tags: payload.tag_names ?? [],
+    description: payload.excerpt,
+    image: payload.cover_image,
+    draft: payload.status === 'draft',
+    published: payload.published_at || undefined,
+    ...(payload.password ? { password: payload.password } : {}),
+    passwordHint: payload.password_hint ?? '',
+    author: payload.author ?? '',
+    series: payload.series ?? '',
+    ...(typeof payload.series_order === 'number' ? { seriesOrder: payload.series_order } : {}),
+    licenseName: payload.license_name ?? '',
+    licenseUrl: payload.license_url ?? '',
+    sourceLink: payload.source_link ?? '',
   };
 }
 
-// PATCH 使用扁平字段（PatchInput），未提供的字段保持原值。
 function patchBody(payload: EditorPayload) {
+  const byName = payload.category_name !== undefined || payload.tag_names !== undefined;
+  // 密码：未输入且未勾选清除时不传 password 字段，后端保留原密码；勾选清除传空字符串清除加密。
+  const passwordPatch = payload.clear_password
+    ? { password: '' }
+    : payload.password ? { password: payload.password } : {};
   return {
     slug: payload.slug || undefined,
     title: payload.title,
     content: payload.content_md,
     description: payload.excerpt,
     image: payload.cover_image,
+    ...(byName ? {} : { category_id: payload.category_id, tag_ids: payload.tag_ids ?? [] }),
     category: payload.category_name ?? '',
     tags: payload.tag_names ?? [],
     draft: payload.status === 'draft',
     published: payload.published_at || undefined,
+    ...passwordPatch,
+    passwordHint: payload.password_hint ?? '',
+    author: payload.author ?? '',
+    series: payload.series ?? '',
+    ...(typeof payload.series_order === 'number' ? { seriesOrder: payload.series_order } : { clearSeriesOrder: true }),
+    licenseName: payload.license_name ?? '',
+    licenseUrl: payload.license_url ?? '',
+    sourceLink: payload.source_link ?? '',
   };
 }
-
-const unsupported = <T,>(message: string): Promise<T> =>
-  Promise.reject(new ApiError(message, 10001, 400));
 
 export const adminApi = {
   dashboard: async (): Promise<DashboardData> => {
     const data = await request<Record<string, number>>({ method: 'GET', url: '/admin/dashboard' });
-    const [categories, tags, recent, trash] = await Promise.all([
-      fetchCategories(), fetchTags(),
-      adminApi.posts({ page: 1, page_size: 5 }),
-      request<{ total: number }>({ method: 'GET', url: '/admin/posts/trash' }).catch(() => ({ total: 0 })),
+    const [categories, tags, recent] = await Promise.all([
+      adminApi.categories(), adminApi.tags(), adminApi.posts({ page: 1, page_size: 5 }),
     ]);
     return {
       post_count: data.postCount ?? 0,
-      published_count: Math.max(0, (data.postCount ?? 0)),
+      published_count: data.publishedCount ?? data.postCount ?? 0,
       draft_count: data.draftCount ?? 0,
-      trash_count: trash.total ?? 0,
+      trash_count: data.trashCount ?? 0,
       category_count: categories.length,
       tag_count: tags.length,
       recent_posts: recent.items,
@@ -268,7 +304,7 @@ export const adminApi = {
     };
   },
   post: async (id: number): Promise<PostDetail> => {
-    const post = parsePostDetail(await request({ method: 'GET', url: `/admin/posts/${encodeURIComponent(slugOf(id))}` }));
+    const post = parsePostDetail(await request({ method: 'GET', url: `/admin/posts/${encodeURIComponent(await slugOf(id))}` }));
     rememberPost(post);
     return post;
   },
@@ -279,111 +315,75 @@ export const adminApi = {
   },
   updatePost: async (id: number, payload: EditorPayload): Promise<PostDetail> => {
     const post = parsePostDetail(await request({
-      method: 'PATCH', url: `/admin/posts/${encodeURIComponent(slugOf(id))}`, data: patchBody(payload),
+      method: 'PATCH', url: `/admin/posts/${encodeURIComponent(await slugOf(id))}`, data: patchBody(payload),
     }));
     rememberPost(post);
     return post;
   },
-  deletePost: (id: number) => request({ method: 'DELETE', url: `/admin/posts/${encodeURIComponent(slugOf(id))}` }),
+  deletePost: async (id: number) => request({ method: 'DELETE', url: `/admin/posts/${encodeURIComponent(await slugOf(id))}` }),
   restorePost: async (id: number): Promise<PostDetail> => {
     const post = parsePostDetail(await request({
-      method: 'POST', url: `/admin/posts/${encodeURIComponent(slugOf(id))}/restore`,
+      method: 'POST', url: `/admin/posts/${encodeURIComponent(await slugOf(id))}/restore`,
     }));
     rememberPost(post);
     return post;
-  },
-  purgePost: (id: number) => {
-    void id;
-    return unsupported<{ deleted: boolean }>('新后端不支持彻底删除，请清理 content/trash 下的文件');
-  },
-  batchPosts: (action: BatchAction, ids: number[]) => {
-    void action; void ids;
-    return unsupported<{ affected: number }>('新后端暂不支持批量操作，请逐篇处理');
   },
   setPostStatus: async (id: number, status: PostStatus): Promise<PostDetail> =>
     parsePostDetail(await request({
-      method: 'PATCH', url: `/admin/posts/${encodeURIComponent(slugOf(id))}`,
+      method: 'PATCH', url: `/admin/posts/${encodeURIComponent(await slugOf(id))}`,
       data: { draft: status === 'draft' },
     })),
   preview: async (content: string) =>
     request<{ html: string }>({ method: 'POST', url: '/admin/markdown/preview', data: { content } }),
-  categories: async (): Promise<Category[]> => fetchCategories(),
-  createCategory: (_payload: Pick<Category, 'name' | 'slug' | 'description'>) =>
-    unsupported<Category>('分类由文章 frontmatter 决定，请在文章中填写分类名'),
-  updateCategory: (_id: number, _payload: Pick<Category, 'name' | 'slug' | 'description'>) =>
-    unsupported<Category>('分类由文章 frontmatter 决定，请在文章中填写分类名'),
-  deleteCategory: (_id: number) =>
-    unsupported<{ deleted: boolean }>('分类由文章 frontmatter 决定，删除对应文章中的分类即可'),
-  tags: async (): Promise<Tag[]> => fetchTags(),
-  createTag: (_payload: Pick<Tag, 'name' | 'slug'>) =>
-    unsupported<Tag>('标签由文章 frontmatter 决定，请在文章中填写标签'),
-  updateTag: (_id: number, _payload: Pick<Tag, 'name' | 'slug'>) =>
-    unsupported<Tag>('标签由文章 frontmatter 决定，请在文章中填写标签'),
-  deleteTag: (_id: number) =>
-    unsupported<{ deleted: boolean }>('标签由文章 frontmatter 决定，删除文章中的标签即可'),
-  profile: async (): Promise<User> => {
-    const profile = await fetchProfile();
-    return { id: profile.id, name: profile.name, email: '', avatar: profile.avatar, bio: profile.bio, role: 'admin' };
-  },
-  updateProfile: async (payload: Pick<User, 'name' | 'email' | 'avatar' | 'bio'>): Promise<User> => {
-    await request({
-      method: 'PUT', url: '/admin/configs/profile',
-      data: { name: payload.name, avatar: payload.avatar, bio: payload.bio },
-    });
-    return { ...(await adminApi.profile()) };
-  },
-  changePassword: (payload: PasswordPayload) => {
-    void payload;
-    return unsupported<{ updated: boolean }>('管理员密码由服务端环境变量 FIREFLY_ADMIN_PASSWORD 控制');
-  },
-  settings: (): Promise<SiteSettings> => fetchSettings(),
+
+  categories: async (): Promise<Category[]> =>
+    parseAdminCategories(await request({ method: 'GET', url: '/admin/categories' })),
+  createCategory: async (payload: { name: string; slug?: string; description?: string }): Promise<Category> =>
+    parseAdminCategories([await request({ method: 'POST', url: '/admin/categories', data: payload })])[0],
+  updateCategory: async (id: number, payload: Partial<Pick<Category, 'name' | 'slug' | 'description'>>): Promise<Category> =>
+    parseAdminCategories([await request({ method: 'PUT', url: `/admin/categories/${id}`, data: payload })])[0],
+  deleteCategory: async (id: number, options?: TaxonomyDeleteOptions): Promise<{ deleted: boolean; updatedPosts?: number }> =>
+    request({
+      method: 'DELETE', url: `/admin/categories/${id}`,
+      params: {
+        force: options?.force ? 'true' : undefined,
+        replacement: options?.replacement ? String(options.replacement) : undefined,
+      },
+    }),
+
+  tags: async (): Promise<Tag[]> =>
+    parseAdminTags(await request({ method: 'GET', url: '/admin/tags' })),
+  createTag: async (payload: { name: string; slug?: string; description?: string }): Promise<Tag> =>
+    parseAdminTags([await request({ method: 'POST', url: '/admin/tags', data: payload })])[0],
+  updateTag: async (id: number, payload: Partial<Pick<Tag, 'name' | 'slug' | 'description'>>): Promise<Tag> =>
+    parseAdminTags([await request({ method: 'PUT', url: `/admin/tags/${id}`, data: payload })])[0],
+  deleteTag: async (id: number, options?: TaxonomyDeleteOptions): Promise<{ deleted: boolean; updatedPosts?: number }> =>
+    request({
+      method: 'DELETE', url: `/admin/tags/${id}`,
+      params: {
+        force: options?.force ? 'true' : undefined,
+        replacement: options?.replacement ? String(options.replacement) : undefined,
+      },
+    }),
+
+  settings: async (): Promise<SiteSettings> => adaptSettings(await request<Record<string, unknown>>({
+    method: 'GET', url: '/admin/site/settings',
+  })),
   updateSettings: async (payload: SiteSettings): Promise<SiteSettings> => {
-    const theme = payload.theme;
-    await Promise.all([
-      request({ method: 'PUT', url: '/admin/configs/site', data: {
-        title: payload.site_name, subtitle: payload.site_tagline, description: payload.site_description,
-        startDate: theme.site_start_date,
-      } }),
-      request({ method: 'PUT', url: '/admin/configs/navbar', data: {
-        title: theme.navbar_title,
-        links: theme.nav_links.map((link) => ({ name: link.name, url: link.url, icon: link.icon, external: link.external })),
-      } }),
-      request({ method: 'PUT', url: '/admin/configs/sidebar', data: {
-        enable: theme.sidebar_enabled, position: theme.sidebar_position,
-      } }),
-      request({ method: 'PUT', url: '/admin/configs/backgroundWallpaper', data: {
-        desktop: theme.banner.desktop, mobile: theme.banner.mobile,
-      } }),
-      request({ method: 'PUT', url: '/admin/configs/announcement', data: {
-        enable: theme.announcement.enable, title: theme.announcement.title, content: theme.announcement.content,
-      } }),
-      request({ method: 'PUT', url: '/admin/configs/displaySettings', data: {
-        theme: theme.default_mode, hue: theme.theme_hue, postsPerPage: theme.posts_per_page,
-      } }),
-      request({ method: 'PUT', url: '/admin/configs/comment', data: { enabled: theme.comments_enabled } }),
-    ]);
-    return fetchSettings();
+    const saved = await request<Record<string, unknown>>({
+      method: 'PUT', url: '/admin/site/settings', data: settingsToModules(payload), timeout: 30000,
+    });
+    return adaptSettings(saved);
   },
-  comments: (params: AdminCommentQuery): Promise<Paginated<AdminComment>> => {
-    const page = params.page ?? 1;
-    const pageSize = params.page_size ?? 20;
-    return Promise.resolve({ items: [], total: 0, page, page_size: pageSize, total_pages: 0 });
-  },
-  commentsConfig: () => request<Record<string, unknown>>({ method: 'GET', url: '/comments/config' }),
-  updateCommentsConfig: (patch: Record<string, unknown>) =>
-    request<Record<string, unknown>>({ method: 'PUT', url: '/admin/comments/config', data: patch }),
-  setCommentStatus: (_id: number, _status: 'pending' | 'approved') =>
-    unsupported<{ updated: boolean }>('评论由第三方服务承载，新后端不存储评论'),
-  deleteComment: (_id: number) =>
-    unsupported<{ deleted: boolean }>('评论由第三方服务承载，新后端不存储评论'),
+
   media: async (params: MediaQuery): Promise<Paginated<MediaItem>> => {
     const payload = parsePostPage(await request({
       method: 'GET', url: '/admin/media',
-      params: { page: params.page ?? 1, pageSize: params.page_size ?? 20, type: params.kind || undefined },
+      params: { page: params.page ?? 1, pageSize: params.page_size ?? 20, type: params.kind || undefined, keyword: params.keyword || undefined },
     }));
     const items = payload.items.map((item) => {
       const raw = item as { id: string; filename: string; url: string; type: string; size: number; mime: string; createdAt: string };
-      const id = Number.parseInt(raw.id.replace(/\D/g, '').slice(0, 8) || '0', 10) || Math.abs(hash(raw.id));
+      const id = numericMediaId(raw.id);
       rememberMedia(id, raw.id);
       return {
         id,
@@ -409,65 +409,78 @@ export const adminApi = {
       method: 'POST', url: '/admin/media/upload', data: form,
       headers: { 'Content-Type': 'multipart/form-data' },
     });
-    const id = Math.abs(hash(raw.id));
+    const id = numericMediaId(raw.id);
     rememberMedia(id, raw.id);
     return { id, original_name: raw.filename, url: raw.url, mime_type: raw.mime, size: raw.size, created_at: raw.createdAt };
   },
-  deleteMedia: (id: number) => request({ method: 'DELETE', url: `/admin/media/${encodeURIComponent(mediaIdOf(id))}` }),
-  siteStatus: async (): Promise<SiteBuildStatus> => {
-    const data = await request<Record<string, unknown>>({ method: 'GET', url: '/admin/site/status' });
-    return {
-      building: Boolean(data.building),
-      lastBuildAt: typeof data.lastBuildAt === 'string' ? data.lastBuildAt : null,
-      lastBuildSuccess: Boolean(data.lastBuildSuccess),
-      postCount: Number(data.postCount ?? 0),
-      draftCount: Number(data.draftCount ?? 0),
-    };
-  },
-  startBuild: () => request<{ buildId: string }>({ method: 'POST', url: '/admin/site/build' }),
+  deleteMedia: async (id: number, force = false) => request({ method: 'DELETE', url: `/admin/media/${encodeURIComponent(mediaIdOf(id))}`, params: { force: force ? 'true' : undefined } }),
+
+  updateOverview: () => request<UpdateOverview>({ method: 'GET', url: '/admin/updates' }),
+  checkUpdate: (force = false) => request<UpdateStatus>({
+    method: 'GET', url: '/admin/updates/check',
+    params: { force: force ? 'true' : undefined },
+    timeout: 30000,
+  }),
+  startSync: (targetCommit?: string) => request<SyncTask>({
+    method: 'POST', url: '/admin/updates/sync',
+    data: targetCommit ? { targetCommit } : {},
+  }),
+  syncTask: (id: string) => request<SyncTask>({
+    method: 'GET', url: `/admin/updates/tasks/${encodeURIComponent(id)}`,
+  }),
+
+  // ---- 页面内容管理（后台接口不受前台页面开关影响，关闭页面仍可维护数据） ----
+  dynamicsPage: (params: { page?: number; pageSize?: number; keyword?: string }) => request<{
+    items: RawAdminDynamic[]; total: number; page: number; pageSize: number;
+  }>({ method: 'GET', url: '/admin/dynamics', params }),
+  createDynamic: (data: Record<string, unknown>) => request<{ id: string }>({ method: 'POST', url: '/admin/dynamics', data }),
+  updateDynamic: (id: string, data: Record<string, unknown>) => request<{ updated: boolean }>({ method: 'PATCH', url: `/admin/dynamics/${encodeURIComponent(id)}`, data }),
+  deleteDynamic: (id: string) => request<{ deleted: boolean }>({ method: 'DELETE', url: `/admin/dynamics/${encodeURIComponent(id)}` }),
+
+  adminFriends: () => request<RawAdminFriend[]>({ method: 'GET', url: '/admin/friends' }),
+  createFriend: (data: Record<string, unknown>) => request<{ id: string }>({ method: 'POST', url: '/admin/friends', data }),
+  updateFriend: (id: string, data: Record<string, unknown>) => request<{ updated: boolean }>({ method: 'PATCH', url: `/admin/friends/${encodeURIComponent(id)}`, data }),
+  deleteFriend: (id: string) => request<{ deleted: boolean }>({ method: 'DELETE', url: `/admin/friends/${encodeURIComponent(id)}` }),
+
+  adminAlbums: () => request<RawAdminAlbum[]>({ method: 'GET', url: '/admin/gallery/albums' }),
+  createAlbum: (data: Record<string, unknown>) => request<{ id: string }>({ method: 'POST', url: '/admin/gallery/albums', data }),
+  updateAlbum: (id: string, data: Record<string, unknown>) => request<{ updated: boolean }>({ method: 'PATCH', url: `/admin/gallery/albums/${encodeURIComponent(id)}`, data }),
+  deleteAlbum: (id: string) => request<{ deleted: boolean }>({ method: 'DELETE', url: `/admin/gallery/albums/${encodeURIComponent(id)}` }),
+  adminPhotos: (albumId: string) => request<RawAdminPhoto[]>({ method: 'GET', url: `/admin/gallery/albums/${encodeURIComponent(albumId)}/photos` }),
+  addAlbumPhotos: (albumId: string, urls: string) => request<{ added: number; photos: RawAdminPhoto[] }>({
+    method: 'POST', url: `/admin/gallery/albums/${encodeURIComponent(albumId)}/photos`, data: { urls },
+  }),
+  deleteAlbumPhoto: (photoId: number) => request<{ deleted: boolean }>({ method: 'DELETE', url: `/admin/gallery/photos/${photoId}` }),
+
+  adminProjects: () => request<RawAdminProject[]>({ method: 'GET', url: '/admin/projects' }),
+  createProject: (data: Record<string, unknown>) => request<{ slug: string }>({ method: 'POST', url: '/admin/projects', data }),
+  updateProject: (slug: string, data: Record<string, unknown>) => request<{ updated: boolean; slug: string }>({ method: 'PATCH', url: `/admin/projects/${encodeURIComponent(slug)}`, data }),
+  deleteProject: (slug: string) => request<{ deleted: boolean }>({ method: 'DELETE', url: `/admin/projects/${encodeURIComponent(slug)}` }),
 };
 
-export interface SiteBuildStatus {
-  building: boolean;
-  lastBuildAt: string | null;
-  lastBuildSuccess: boolean;
-  postCount: number;
-  draftCount: number;
+export interface RawAdminDynamic {
+  id: string; html: string; contentMd: string; images: { alt: string; src: string }[];
+  searchText: string; pinned: boolean; location: string; published: string; createdAt: string;
+}
+export interface RawAdminFriend {
+  id: string; name: string; url: string; avatar: string; description: string;
+  tags: string[]; weight: number; enabled: boolean;
+}
+export interface RawAdminAlbum {
+  id: string; name: string; description: string; date: string; location: string;
+  tags: string[]; cover: string; photoCount: number; passwordProtected: boolean; passwordHint: string;
+}
+export interface RawAdminPhoto {
+  id: number; src: string; alt: string; width: number; height: number;
+}
+export interface RawAdminProject {
+  id: string; slug: string; title: string; published: string; draft: boolean; order: number;
+  description: string; image: string; tags: string[]; links: { label: string; icon: string; value: string }[];
+  status: string; lang: string; content?: string;
 }
 
-// SSE 需要携带 Bearer 令牌，EventSource 无法设置请求头，改用 fetch 流式读取。
-export async function streamBuildLogs(
-  buildId: string,
-  handlers: { onLine: (line: string) => void; onDone: () => void },
-  signal: AbortSignal,
-): Promise<void> {
-  const response = await fetch(`${baseURL}/admin/site/build/${encodeURIComponent(buildId)}/logs`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    signal,
-  });
-  if (!response.ok || !response.body) throw new ApiError('无法连接构建日志流', 10008, response.status);
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let boundary = buffer.indexOf('\n\n');
-    while (boundary >= 0) {
-      const chunk = buffer.slice(0, boundary);
-      buffer = buffer.slice(boundary + 2);
-      for (const row of chunk.split('\n')) {
-        if (row.startsWith('data: ')) handlers.onLine(row.slice(6));
-      }
-      if (chunk.includes('event: done')) {
-        handlers.onDone();
-        return;
-      }
-      boundary = buffer.indexOf('\n\n');
-    }
-  }
-  handlers.onDone();
+function numericMediaId(rawId: string): number {
+  return Number.parseInt(rawId.replace(/\D/g, '').slice(0, 8) || '0', 10) || Math.abs(hash(rawId));
 }
 
 function hash(value: string): number {
@@ -477,5 +490,3 @@ function hash(value: string): number {
   }
   return result;
 }
-
-export { http as adminHttp, clearSession };

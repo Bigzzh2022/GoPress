@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -25,7 +24,7 @@ type testApp struct {
 	router *gin.Engine
 }
 
-func newTestApp(t *testing.T) *testApp {
+func newTestApp(t *testing.T, options ...func(*config.Config)) *testApp {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	root := t.TempDir()
@@ -34,6 +33,9 @@ func newTestApp(t *testing.T) *testApp {
 		ContentDir: filepath.Join(root, "content", "posts"), UploadsDir: filepath.Join(root, "uploads"),
 		AdminUser: "admin", AdminPassword: "secret", SessionTTL: time.Hour,
 		AllowedOrigins: []string{"http://localhost:3000"},
+	}
+	for _, apply := range options {
+		apply(cfg)
 	}
 	db, err := store.Open(filepath.Join(cfg.DataDir, "test.db"))
 	if err != nil {
@@ -230,57 +232,18 @@ func TestSiteStatsAndSearch(t *testing.T) {
 	}
 }
 
-
-func TestSiteBuildStreamsLogsAndRecordsStatus(t *testing.T) {
+func TestLegacyBuildEndpointsRemoved(t *testing.T) {
 	app := newTestApp(t)
-	token, csrf := app.login(t)
-	auth := map[string]string{"Authorization": "Bearer " + token, "X-CSRF-Token": csrf}
+	token, _ := app.login(t)
+	auth := map[string]string{"Authorization": "Bearer " + token}
 
-	status, payload := app.request(t, http.MethodPost, "/api/v1/admin/site/build", nil, auth)
-	if status != http.StatusAccepted {
-		t.Fatalf("start build: %d %v", status, payload)
+	status, _ := app.request(t, http.MethodGet, "/api/v1/admin/site/status", nil, auth)
+	if status != http.StatusNotFound {
+		t.Fatalf("legacy site status endpoint must be removed, got: %d", status)
 	}
-	buildID, _ := payload["data"].(map[string]any)["buildId"].(string)
-	if buildID == "" {
-		t.Fatalf("missing build id: %v", payload)
-	}
-
-	logRequest := httptest.NewRequest(http.MethodGet, "/api/v1/admin/site/build/"+buildID+"/logs", nil)
-	logRequest.Header.Set("Authorization", "Bearer "+token)
-	recorder := httptest.NewRecorder()
-	app.router.ServeHTTP(recorder, logRequest)
-	if recorder.Header().Get("Content-Type") != "text/event-stream" {
-		t.Fatalf("unexpected content type: %s", recorder.Header().Get("Content-Type"))
-	}
-	body := recorder.Body.String()
-	for _, want := range []string{"data: ", "构建完成", "event: done"} {
-		if !strings.Contains(body, want) {
-			t.Fatalf("missing %q in log stream: %s", want, body)
-		}
-	}
-
-	// 构建结束前再次启动应返回 503 / 10005。
-	app.server.builds.mu.Lock()
-	app.server.builds.active = "build-running"
-	app.server.builds.mu.Unlock()
-	status, payload = app.request(t, http.MethodPost, "/api/v1/admin/site/build", nil, auth)
-	if status != http.StatusServiceUnavailable || payload["code"].(float64) != 10009 {
-		t.Fatalf("expected building conflict, got %d %v", status, payload)
-	}
-	app.server.builds.mu.Lock()
-	app.server.builds.active = ""
-	app.server.builds.mu.Unlock()
-
-	_, payload = app.request(t, http.MethodGet, "/api/v1/admin/site/status", nil, auth)
-	statusData := payload["data"].(map[string]any)
-	if statusData["building"] != false {
-		t.Fatalf("expected idle status, got %v", statusData)
-	}
-	if statusData["lastBuildSuccess"] != true || statusData["lastBuildAt"] == nil {
-		t.Fatalf("expected recorded successful build, got %v", statusData)
-	}
-	if _, ok := statusData["postCount"].(float64); !ok {
-		t.Fatalf("expected numeric post count, got %v", statusData)
+	status, _ = app.request(t, http.MethodPost, "/api/v1/admin/site/build", nil, auth)
+	if status != http.StatusNotFound {
+		t.Fatalf("legacy build endpoint must be removed, got: %d", status)
 	}
 }
 

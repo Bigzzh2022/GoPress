@@ -3,8 +3,8 @@ import { Button, Card, Table, Tag, Skeleton, Alert } from 'antd';
 import { ArrowRightOutlined, CheckCircleOutlined, EditOutlined, FileTextOutlined, FolderOutlined, PlusOutlined, TagsOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { adminApi } from '../../api/admin';
-import { getErrorMessage } from '../../api/client';
+import { adminApi } from '../../lib/admin';
+import { getErrorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../app/hooks';
 import type { PostSummary } from '../../types';
 import { useAuthStore } from '../../stores/authStore';
@@ -12,7 +12,7 @@ import { useAuthStore } from '../../stores/authStore';
 export default function DashboardPage() {
   useDocumentTitle('工作台');
   const navigate = useNavigate();
-  const user = useAuthStore((state) => state.user);
+  const username = useAuthStore((state) => state.username);
   const dashboardQuery = useQuery({ queryKey: ['admin', 'dashboard'], queryFn: adminApi.dashboard });
   const data = dashboardQuery.data;
   const stats = [
@@ -24,7 +24,7 @@ export default function DashboardPage() {
   ];
   return (
     <div className="admin-page dashboard-page">
-      <section className="admin-welcome"><div><p>CONTENT OVERVIEW</p><h1>{new Date().getHours() < 12 ? '早上好' : new Date().getHours() < 18 ? '下午好' : '晚上好'}，{user?.name || '写作者'}</h1><span>今天也写一点值得留下的内容。</span></div><Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/admin/posts/new')}>写新文章</Button></section>
+      <section className="admin-welcome"><div><p>CONTENT OVERVIEW</p><h1>{new Date().getHours() < 12 ? '早上好' : new Date().getHours() < 18 ? '下午好' : '晚上好'}，{username || '写作者'}</h1><span>今天也写一点值得留下的内容。</span></div><Button type="primary" icon={<PlusOutlined />} onClick={() => navigate('/admin/posts/new')}>写新文章</Button></section>
       {dashboardQuery.isError && <Alert className="dashboard-error" type="error" showIcon message="工作台数据加载失败" description={getErrorMessage(dashboardQuery.error)} action={<Button size="small" onClick={() => dashboardQuery.refetch()}>重试</Button>} />}
       <div className="stat-grid">{stats.map((stat) => <Card key={stat.label} className="stat-card"><div className={`stat-icon ${stat.tone}`}>{stat.icon}</div><div><span>{stat.label}</span>{dashboardQuery.isLoading ? <Skeleton.Input active size="small" /> : <strong>{stat.value ?? 0}</strong>}<small>实时内容统计</small></div></Card>)}</div>
       <section className="dashboard-grid">

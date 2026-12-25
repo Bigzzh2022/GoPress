@@ -10,8 +10,10 @@ import (
 	"path/filepath"
 	"syscall"
 	"time"
+	_ "time/tzdata"
 
 	"firefly/internal/api"
+	"firefly/internal/buildinfo"
 	"firefly/internal/config"
 	"firefly/internal/content"
 	"firefly/internal/search"
@@ -34,6 +36,7 @@ func main() {
 }
 
 func run(logger *slog.Logger) error {
+	buildinfo.Version, buildinfo.Commit, buildinfo.BuildTime = version, commit, buildTime
 	cfg, err := config.Load()
 	if err != nil {
 		return err
@@ -78,7 +81,7 @@ func run(logger *slog.Logger) error {
 		Handler:           router,
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
-		WriteTimeout:      0, // SSE 需要长连接
+		WriteTimeout:      60 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
 

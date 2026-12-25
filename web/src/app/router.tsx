@@ -1,11 +1,13 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { createBrowserRouter, isRouteErrorResponse, useRouteError } from 'react-router-dom';
+import { createBrowserRouter, isRouteErrorResponse, Navigate, useRouteError } from 'react-router-dom';
 
 import { AdminLayout } from '../layouts/AdminLayout';
 import { PublicLayout } from '../layouts/PublicLayout';
-import { blogApi } from '../api/blog';
+import { fetchPublicConfigs } from '../lib/api';
 import { ProtectedRoute } from './ProtectedRoute';
+import { FeatureGate } from './FeatureGate';
 import { queryClient } from './queryClient';
+import type { SiteFeatureKey } from '../types';
 
 const HomePage = lazy(() => import('../pages/public/HomePage'));
 const PostsPage = lazy(() => import('../pages/public/PostsPage'));
@@ -16,17 +18,32 @@ const TagsPage = lazy(() => import('../pages/public/TagsPage'));
 const SearchPage = lazy(() => import('../pages/public/SearchPage'));
 const AboutPage = lazy(() => import('../pages/public/AboutPage'));
 const NotFoundPage = lazy(() => import('../pages/public/NotFoundPage'));
+const SeriesPage = lazy(() => import('../pages/public/SeriesPage'));
+const DynamicPage = lazy(() => import('../pages/public/DynamicPage'));
+const FriendsPage = lazy(() => import('../pages/public/FriendsPage'));
+const GalleryPage = lazy(() => import('../pages/public/GalleryPage'));
+const GalleryDetailPage = lazy(() => import('../pages/public/GalleryDetailPage'));
+const SponsorPage = lazy(() => import('../pages/public/SponsorPage'));
+const GuestbookPage = lazy(() => import('../pages/public/GuestbookPage'));
+const BilibiliPage = lazy(() => import('../pages/public/BilibiliPage'));
+const BangumiPage = lazy(() => import('../pages/public/BangumiPage'));
+const VndbPage = lazy(() => import('../pages/public/VndbPage'));
+const MyAnimeListPage = lazy(() => import('../pages/public/MyAnimeListPage'));
+const BooknavPage = lazy(() => import('../pages/public/BooknavPage'));
+const ProjectsPage = lazy(() => import('../pages/public/ProjectsPage'));
+const ProjectDetailPage = lazy(() => import('../pages/public/ProjectDetailPage'));
+const SubscribePage = lazy(() => import('../pages/public/SubscribePage'));
+
 const LoginPage = lazy(() => import('../pages/admin/LoginPage'));
 const DashboardPage = lazy(() => import('../pages/admin/DashboardPage'));
 const AdminPostsPage = lazy(() => import('../pages/admin/PostsPage'));
 const PostEditorPage = lazy(() => import('../pages/admin/PostEditorPage'));
 const AdminCategoriesPage = lazy(() => import('../pages/admin/CategoriesPage'));
 const AdminTagsPage = lazy(() => import('../pages/admin/TagsPage'));
-const CommentsPage = lazy(() => import('../pages/admin/CommentsPage'));
 const MediaPage = lazy(() => import('../pages/admin/MediaPage'));
 const SettingsPage = lazy(() => import('../pages/admin/SettingsPage'));
 const SystemUpdatePage = lazy(() => import('../pages/admin/SystemUpdatePage'));
-const ProfilePage = lazy(() => import('../pages/admin/ProfilePage'));
+const PageContentsPage = lazy(() => import('../pages/admin/PageContentsPage'));
 
 function RouteLoading() {
   return (
@@ -39,6 +56,10 @@ function RouteLoading() {
 
 function load(page: ReactNode) {
   return <Suspense fallback={<RouteLoading />}>{page}</Suspense>;
+}
+
+function gated(feature: SiteFeatureKey, node: ReactNode) {
+  return load(<FeatureGate feature={feature}>{node}</FeatureGate>);
 }
 
 function RouteError() {
@@ -55,25 +76,9 @@ function RouteError() {
   );
 }
 
-// loader 复用组件使用的查询键，首屏直接命中缓存，避免重复请求。
-function ensure<T>(key: readonly unknown[], fn: () => Promise<T>) {
-  return queryClient.ensureQueryData({ queryKey: key as unknown[], queryFn: fn });
-}
-
 const siteLoader = async () => {
   await Promise.allSettled([
-    ensure(['public', 'settings'], blogApi.settings),
-    ensure(['public', 'profile'], blogApi.profile),
-  ]);
-  return null;
-};
-
-const postLoader = async ({ params }: { params: Record<string, string | undefined> }) => {
-  const slug = params.slug;
-  if (!slug) return null;
-  await Promise.allSettled([
-    ensure(['public', 'post', slug], () => blogApi.post(slug)),
-    ensure(['public', 'related', slug], () => blogApi.related(slug)),
+    queryClient.ensureQueryData({ queryKey: ['public', 'configs'], queryFn: fetchPublicConfigs }),
   ]);
   return null;
 };
@@ -86,21 +91,30 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: load(<HomePage />) },
       { path: 'posts', element: load(<PostsPage />) },
-      { path: 'posts/:slug', loader: postLoader, element: load(<PostDetailPage />) },
-      {
-        path: 'archive', loader: async () => { await ensure(['public', 'archives'], blogApi.archives); return null; },
-        element: load(<ArchivePage />),
-      },
-      {
-        path: 'categories', loader: async () => { await ensure(['public', 'categories'], blogApi.categories); return null; },
-        element: load(<CategoriesPage />),
-      },
-      {
-        path: 'tags', loader: async () => { await ensure(['public', 'tags'], blogApi.tags); return null; },
-        element: load(<TagsPage />),
-      },
-      { path: 'search', element: load(<SearchPage />) },
-      { path: 'about', element: load(<AboutPage />) },
+      { path: 'posts/:slug', element: load(<PostDetailPage />) },
+      { path: 'archive', element: gated('archive', <ArchivePage />) },
+      { path: 'categories', element: gated('categories', <CategoriesPage />) },
+      { path: 'tags', element: gated('tags', <TagsPage />) },
+      { path: 'search', element: gated('search', <SearchPage />) },
+      { path: 'about', element: gated('about', <AboutPage />) },
+      { path: 'series', element: gated('series', <SeriesPage />) },
+      { path: 'dynamic', element: gated('dynamic', <DynamicPage />) },
+      { path: 'dynamics', element: <Navigate to="/dynamic" replace /> },
+      { path: 'friends', element: gated('friends', <FriendsPage />) },
+      { path: 'gallery', element: gated('gallery', <GalleryPage />) },
+      { path: 'gallery/:id', element: gated('gallery', <GalleryDetailPage />) },
+      { path: 'sponsor', element: gated('sponsor', <SponsorPage />) },
+      { path: 'guestbook', element: gated('guestbook', <GuestbookPage />) },
+      { path: 'bilibili', element: gated('bilibili', <BilibiliPage />) },
+      { path: 'bangumi', element: gated('bangumi', <BangumiPage />) },
+      { path: 'vndb', element: gated('vndb', <VndbPage />) },
+      { path: 'myanimelist', element: gated('mal', <MyAnimeListPage />) },
+      { path: 'mal', element: <Navigate to="/myanimelist" replace /> },
+      { path: 'booknav', element: gated('booknav', <BooknavPage />) },
+      { path: 'projects', element: gated('projects', <ProjectsPage />) },
+      { path: 'projects/:slug', element: gated('projects', <ProjectDetailPage />) },
+      { path: 'rss', element: load(<SubscribePage kind="rss" />) },
+      { path: 'atom', element: load(<SubscribePage kind="atom" />) },
       { path: '*', element: load(<NotFoundPage />) },
     ],
   },
@@ -119,14 +133,19 @@ export const router = createBrowserRouter([
           { path: 'posts/:id/edit', element: load(<PostEditorPage />) },
           { path: 'categories', element: load(<AdminCategoriesPage />) },
           { path: 'tags', element: load(<AdminTagsPage />) },
-          { path: 'comments', element: load(<CommentsPage />) },
+          { path: 'comments', element: load(<NavigateToSettings tab="comments" />) },
           { path: 'media', element: load(<MediaPage />) },
+          { path: 'pages', element: load(<PageContentsPage />) },
           { path: 'settings', element: load(<SettingsPage />) },
           { path: 'update', element: load(<SystemUpdatePage />) },
-          { path: 'profile', element: load(<ProfilePage />) },
+          { path: 'profile', element: load(<NavigateToSettings tab="profile" />) },
           { path: '*', element: load(<NotFoundPage />) },
         ],
       },
     ],
   },
 ]);
+
+function NavigateToSettings({ tab }: { tab: string }) {
+  return <Navigate to={`/admin/settings?tab=${tab}`} replace />;
+}

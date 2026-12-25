@@ -1,13 +1,13 @@
-import { useState, type Key } from 'react';
+import { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { App, Button, Card, Input, Select, Space, Table, Tabs, Tag } from 'antd';
-import { CheckCircleOutlined, DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, PlusOutlined, SearchOutlined, UndoOutlined } from '@ant-design/icons';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { adminApi } from '../../api/admin';
-import { getErrorMessage } from '../../api/client';
+import { adminApi } from '../../lib/admin';
+import { getErrorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../app/hooks';
-import type { AdminPostQuery, BatchAction, PostStatus, PostSummary } from '../../types';
+import type { AdminPostQuery, PostStatus, PostSummary } from '../../types';
 
 const statusText: Record<PostStatus, string> = { published: '已发布', draft: '草稿' };
 
@@ -23,9 +23,17 @@ export default function AdminPostsPage() {
     tag: searchParams.get('tag') || '',
   }));
   const [keyword, setKeyword] = useState('');
-  const [selectedKeys, setSelectedKeys] = useState<Key[]>([]);
   const isTrash = filters.status === 'trash';
-  const selectedIds = selectedKeys.map(Number);
+
+  useEffect(() => {
+    const category = searchParams.get('category') || '';
+    const tag = searchParams.get('tag') || '';
+    setFilters((current) => (
+      current.category === category && current.tag === tag
+        ? current
+        : { ...current, page: 1, category, tag }
+    ));
+  }, [searchParams]);
 
   const postsQuery = useQuery({ queryKey: ['admin', 'posts', filters], queryFn: () => adminApi.posts(filters), placeholderData: keepPreviousData });
   const categoriesQuery = useQuery({ queryKey: ['admin', 'categories'], queryFn: adminApi.categories });
@@ -56,28 +64,13 @@ export default function AdminPostsPage() {
     onSuccess: async () => { message.success('文章已恢复'); await invalidatePosts(); },
     onError: (error) => message.error(getErrorMessage(error)),
   });
-  const purgeMutation = useMutation({
-    mutationFn: adminApi.purgePost,
-    onSuccess: async () => { message.success('文章已彻底删除'); await invalidatePosts(); },
-    onError: (error) => message.error(getErrorMessage(error)),
-  });
   const statusMutation = useMutation({
     mutationFn: ({ id, status }: { id: number; status: PostStatus }) => adminApi.setPostStatus(id, status),
     onSuccess: async (_, variables) => { message.success(`状态已更新为「${statusText[variables.status]}」`); await invalidatePosts(); },
     onError: (error) => message.error(getErrorMessage(error)),
   });
-  const batchMutation = useMutation({
-    mutationFn: ({ action, ids }: { action: BatchAction; ids: number[] }) => adminApi.batchPosts(action, ids),
-    onSuccess: async (result) => {
-      message.success(result.affected > 0 ? `已处理 ${result.affected} 篇文章` : '操作已完成');
-      setSelectedKeys([]);
-      await invalidatePosts();
-    },
-    onError: (error) => message.error(getErrorMessage(error)),
-  });
 
   const changeFilter = (changes: Partial<AdminPostQuery>) => {
-    setSelectedKeys([]);
     setFilters((current) => ({ ...current, page: 1, ...changes }));
   };
   const confirmDelete = (post: PostSummary) => modal.confirm({
@@ -86,35 +79,6 @@ export default function AdminPostsPage() {
     okText: '移入回收站', cancelText: '取消', okButtonProps: { danger: true },
     onOk: () => deleteMutation.mutateAsync(post.id).then(() => undefined),
   });
-  const confirmPurge = (post: PostSummary) => modal.confirm({
-    title: '彻底删除这篇文章？',
-    content: `「${post.title}」及其标签关联将被永久删除，此操作无法撤销。`,
-    okText: '彻底删除', cancelText: '取消', okButtonProps: { danger: true },
-    onOk: () => purgeMutation.mutateAsync(post.id).then(() => undefined),
-  });
-  const runBatch = (action: BatchAction) => {
-    const ids = selectedIds;
-    if (!ids.length || batchMutation.isPending) return;
-    if (action === 'delete') {
-      modal.confirm({
-        title: `将选中的 ${ids.length} 篇文章移入回收站？`,
-        content: '移入后仍可在回收站中恢复。',
-        okText: '移入回收站', cancelText: '取消', okButtonProps: { danger: true },
-        onOk: () => batchMutation.mutateAsync({ action, ids }).then(() => undefined),
-      });
-      return;
-    }
-    if (action === 'purge') {
-      modal.confirm({
-        title: `彻底删除选中的 ${ids.length} 篇文章？`,
-        content: '文章及标签关联会被永久删除，此操作无法撤销。',
-        okText: '彻底删除', cancelText: '取消', okButtonProps: { danger: true },
-        onOk: () => batchMutation.mutateAsync({ action, ids }).then(() => undefined),
-      });
-      return;
-    }
-    batchMutation.mutate({ action, ids });
-  };
 
   const tabLabel = (label: string, count?: number) => (
     <span className="list-tab-label">{label}{dashboard && <small>{count ?? 0}</small>}</span>
@@ -137,31 +101,13 @@ export default function AdminPostsPage() {
           <Select value={filters.tag} onChange={(tag) => changeFilter({ tag })} options={[{ value: '', label: '全部标签' }, ...(tagsQuery.data?.map((item) => ({ value: item.name, label: `#${item.name}` })) || [])]} aria-label="筛选文章标签" />
           <Button type="primary" ghost icon={<SearchOutlined />} onClick={() => changeFilter({ keyword })}>查询</Button>
         </div>
-        {selectedIds.length > 0 && (
-          <div className="batch-bar">
-            <span>已选择 <strong>{selectedIds.length}</strong> 篇</span>
-            <Space wrap size={8}>
-              {isTrash ? (
-                <>
-                  <Button size="small" loading={batchMutation.isPending} icon={<UndoOutlined />} onClick={() => runBatch('restore')}>恢复</Button>
-                  <Button size="small" danger loading={batchMutation.isPending} icon={<DeleteOutlined />} onClick={() => runBatch('purge')}>彻底删除</Button>
-                </>
-              ) : (
-                <>
-                  <Button size="small" loading={batchMutation.isPending} icon={<CheckCircleOutlined />} onClick={() => runBatch('publish')}>发布</Button>
-                  <Button size="small" loading={batchMutation.isPending} icon={<EditOutlined />} onClick={() => runBatch('draft')}>转为草稿</Button>
-                  <Button size="small" danger loading={batchMutation.isPending} icon={<DeleteOutlined />} onClick={() => runBatch('delete')}>移入回收站</Button>
-                </>
-              )}
-              <Button size="small" type="text" onClick={() => setSelectedKeys([])}>取消选择</Button>
-            </Space>
-          </div>
+        {isTrash && (
+          <p className="admin-muted" style={{ marginBottom: 12 }}>回收站中的 Markdown 文件保存在 content/trash，可在这里直接恢复；为避免误删正文，不提供网页端永久删除。</p>
         )}
         <Table<PostSummary>
           rowKey="id" dataSource={postsQuery.data?.items} loading={postsQuery.isLoading} scroll={{ x: 980 }}
-          rowSelection={{ selectedRowKeys: selectedKeys, onChange: (keys) => setSelectedKeys(keys) }}
           locale={{ emptyText: isTrash ? '回收站是空的' : '还没有文章，开始写一篇吧' }}
-          pagination={{ current: postsQuery.data?.page || filters.page, pageSize: filters.page_size, total: postsQuery.data?.total, showSizeChanger: true, showTotal: (total) => `共 ${total} 篇`, onChange: (page, page_size) => { setSelectedKeys([]); setFilters((current) => ({ ...current, page, page_size })); } }}
+          pagination={{ current: postsQuery.data?.page || filters.page, pageSize: filters.page_size, total: postsQuery.data?.total, showSizeChanger: true, showTotal: (total) => `共 ${total} 篇`, onChange: (page, page_size) => setFilters((current) => ({ ...current, page, page_size })) }}
           columns={[
             {
               title: '文章', dataIndex: 'title', width: 300,
@@ -182,7 +128,7 @@ export default function AdminPostsPage() {
                   modal.confirm({
                     title: `确认${action}？`,
                     content: next === 'published'
-                      ? `《${post.title}》将立即公开显示在站点上。`
+                      ? `《${post.title}》到达设定发布时间后公开显示。`
                       : `《${post.title}》将从公开站点下线，仅保留在后台。`,
                     okText: `确认${action}`,
                     cancelText: '取消',
@@ -198,9 +144,9 @@ export default function AdminPostsPage() {
               render: (date: string | null) => date ? <span className="table-date">{dayjs(date).format('YYYY-MM-DD')}<small>{dayjs(date).format('HH:mm')}</small></span> : <span className="muted">—</span>,
             },
             {
-              title: '操作', key: 'actions', fixed: 'right', width: 100,
+              title: '操作', key: 'actions', fixed: 'right', width: 110,
               render: (_, post) => isTrash
-                ? <Space><Button type="text" icon={<UndoOutlined />} onClick={() => restoreMutation.mutate(post.id)} aria-label={`恢复 ${post.title}`} /><Button type="text" danger icon={<DeleteOutlined />} onClick={() => confirmPurge(post)} aria-label={`彻底删除 ${post.title}`} /></Space>
+                ? <Button type="link" size="small" icon={<UndoOutlined />} loading={restoreMutation.isPending} onClick={() => restoreMutation.mutate(post.id)}>恢复</Button>
                 : <Space><Button type="text" icon={<EditOutlined />} onClick={() => navigate(`/admin/posts/${post.id}/edit`)} aria-label={`编辑 ${post.title}`} /><Button type="text" danger icon={<DeleteOutlined />} onClick={() => confirmDelete(post)} aria-label={`删除 ${post.title}`} /></Space>,
             },
           ]}

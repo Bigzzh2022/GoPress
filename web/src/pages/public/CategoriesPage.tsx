@@ -1,14 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { blogApi } from '../../api/blog';
-import { getErrorMessage } from '../../api/client';
+import { fetchCategories } from '../../lib/api';
+import { getErrorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../app/hooks';
 import { FfIcon } from '../../components/firefly/Icon';
 import { FfError, FfLoading } from '../../components/firefly/States';
 
 export default function CategoriesPage() {
   useDocumentTitle('分类');
-  const categoriesQuery = useQuery({ queryKey: ['public', 'categories'], queryFn: blogApi.categories });
+  const categoriesQuery = useQuery({ queryKey: ['public', 'categories'], queryFn: fetchCategories });
   const categories = categoriesQuery.data || [];
   const total = categories.reduce((sum, category) => sum + category.post_count, 0);
 
@@ -30,7 +30,7 @@ export default function CategoriesPage() {
             <Link
               key={category.id}
               className="ff-category-card"
-              to={`/posts?category=${encodeURIComponent(category.slug)}`}
+              to={`/posts?category=${encodeURIComponent(category.name)}`}
             >
               <span className="ff-category-icon">
                 <FfIcon name="folder" size={26} />

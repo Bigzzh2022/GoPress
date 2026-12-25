@@ -16,11 +16,19 @@ import (
 
 func (s *Server) listMedia(c *gin.Context) {
 	page, size := pagination(c)
-	where := ""
+	var conds []string
 	args := []any{}
 	if mediaType := c.Query("type"); mediaType != "" {
-		where = " WHERE type = ?"
+		conds = append(conds, "type = ?")
 		args = append(args, mediaType)
+	}
+	if keyword := strings.TrimSpace(c.Query("keyword")); keyword != "" {
+		conds = append(conds, "filename LIKE ?")
+		args = append(args, "%"+keyword+"%")
+	}
+	where := ""
+	if len(conds) > 0 {
+		where = " WHERE " + strings.Join(conds, " AND ")
 	}
 	var total int64
 	if err := s.db.DB.QueryRow(`SELECT COUNT(1) FROM media`+where, args...).Scan(&total); err != nil {
@@ -57,6 +65,11 @@ func (s *Server) uploadMedia(c *gin.Context) {
 	file, err := c.FormFile("file")
 	if err != nil {
 		response.BadRequest(c, "缺少上传文件")
+		return
+	}
+	// 上限与 Nginx client_max_body_size 128m 对齐，兼容本地无损音乐与图片，防止超大文件写满磁盘。
+	if file.Size > 128<<20 {
+		response.BadRequest(c, "文件大小不能超过 128 MB")
 		return
 	}
 	opened, err := file.Open()

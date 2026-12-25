@@ -16,6 +16,10 @@ services:
       FIREFLY_ADMIN_PASSWORD: ${FIREFLY_ADMIN_PASSWORD:?set FIREFLY_ADMIN_PASSWORD in .env}
       FIREFLY_SESSION_TTL: ${FIREFLY_SESSION_TTL:-12h}
       FIREFLY_BASE_URL: ${FIREFLY_BASE_URL:-}
+      FIREFLY_UPSTREAM_REPOSITORY: ${FIREFLY_UPSTREAM_REPOSITORY:-Bigzzh2022/GoPress}
+      FIREFLY_UPSTREAM_BRANCH: ${FIREFLY_UPSTREAM_BRANCH:-main}
+      FIREFLY_GITHUB_TOKEN: ${FIREFLY_GITHUB_TOKEN:-}
+      FIREFLY_UPDATE_COMMAND: ${FIREFLY_UPDATE_COMMAND:-}
     # Published on loopback only so the reverse proxy stays the single entry
     # point; direct access would bypass its body limit and security headers.
     ports:
@@ -49,6 +53,23 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # 宿主机更新代理：仅它持有 Docker socket；API 容器通过共享卷队列请求同步上游。
+  updater:
+    image: ghcr.io/bigzzh2022/gopress-updater:${GOPRESS_TAG:-latest}
+    build:
+      context: .
+      dockerfile: deploy/updater.Dockerfile
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      UPDATE_WORKDIR: /workspace
+      UPDATE_DATA_DIR: /updates
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/workspace
+      - firefly_data:/updates
 
 volumes:
   firefly_data:

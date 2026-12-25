@@ -6,7 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 业务错误码，与《接口文档.md》第十五节保持一致。
+// 业务错误码（HTTP 状态码与 Body.code 同步返回，统一响应信封 { code, message, data }）。
 const (
 	CodeOK           = 0
 	CodeBadRequest   = 10001
@@ -17,7 +17,6 @@ const (
 	CodeSchema       = 10006
 	CodeRateLimited  = 10007
 	CodeInternal     = 10008
-	CodeBuilding     = 10009
 )
 
 type Body struct {

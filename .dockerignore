@@ -1,5 +1,6 @@
 .git
 .trae
+.workbuddy
 .env
 .env.*
 !.env.example

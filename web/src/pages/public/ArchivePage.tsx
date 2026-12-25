@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { blogApi } from '../../api/blog';
-import { getErrorMessage } from '../../api/client';
+import { fetchArchives } from '../../lib/api';
+import { getErrorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../app/hooks';
 import { FfIcon } from '../../components/firefly/Icon';
 import { FfError, FfLoading } from '../../components/firefly/States';
@@ -14,7 +14,7 @@ export default function ArchivePage() {
   const { theme } = useSiteConfig();
   const archivesQuery = useQuery({
     queryKey: ['public', 'archives'],
-    queryFn: blogApi.archives,
+    queryFn: fetchArchives,
   });
   const groups = archivesQuery.data || [];
   const [collapsed, setCollapsed] = useState<Record<number, boolean>>({});

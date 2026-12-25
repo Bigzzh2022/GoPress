@@ -13,6 +13,7 @@ import 'highlight.js/styles/github.css';
 import 'katex/dist/katex.min.css';
 import './styles.css';
 import './styles/firefly.css';
+import './styles/firefly-extensions.css';
 
 dayjs.locale('zh-cn');
 

@@ -1,20 +1,17 @@
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { blogApi } from '../api/blog';
+import { adaptSettings, fetchPublicConfigs } from '../lib/api';
 
 export function useDocumentTitle(title: string) {
   const settingsQuery = useQuery({
-    queryKey: ['public', 'settings'],
-    queryFn: blogApi.settings,
+    queryKey: ['public', 'configs'],
+    queryFn: fetchPublicConfigs,
     staleTime: 5 * 60 * 1000,
   });
-  const siteName = settingsQuery.data?.site_name || 'GoPress';
-  const tagline = settingsQuery.data?.site_tagline || 'CODE & CURIOSITY';
+  const settings = settingsQuery.data ? adaptSettings(settingsQuery.data) : undefined;
+  const siteName = settings?.site_name || 'GoPress';
+  const tagline = settings ? settings.site_tagline : 'CODE & CURIOSITY';
   useEffect(() => {
-    const previous = document.title;
-    document.title = title ? `${title} · ${siteName}` : `${siteName} · ${tagline}`;
-    return () => {
-      document.title = previous;
-    };
+    document.title = title ? `${title} · ${siteName}` : tagline ? `${siteName} · ${tagline}` : siteName;
   }, [title, siteName, tagline]);
 }

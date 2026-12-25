@@ -200,7 +200,7 @@ cat <<EOF
    cd ${APP_DIR}
    docker compose ps
    docker compose logs -f api
-   docker compose pull && docker compose up -d   # 更新到最新镜像
+   docker compose pull && docker compose up -d   # 更新到最新镜像（也可在后台「检查更新」一键同步）
 
  如果浏览器无法访问，请在云厂商安全组放行 TCP ${PUBLIC_PORT}。
  文章内容位于 ${APP_DIR} 的 firefly_content 卷（content/posts 目录）。

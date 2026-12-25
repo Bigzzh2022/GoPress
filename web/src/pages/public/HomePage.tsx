@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { blogApi } from '../../api/blog';
-import { getErrorMessage } from '../../api/client';
+import { fetchPosts } from '../../lib/api';
+import { getErrorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../app/hooks';
 import { FireflyPostCard } from '../../components/firefly/PostCard';
 import { FfPagination } from '../../components/firefly/Pagination';
@@ -16,11 +16,13 @@ export default function HomePage() {
   const { theme } = useSiteConfig();
   const isMobile = useMediaQuery('(max-width: 767px)');
   const pageSize = theme.posts_per_page;
-  const grid = isMobile || theme.post_list.mode === 'grid';
+  const listMode = isMobile ? (theme.post_list.mobile_mode || theme.post_list.mode) : theme.post_list.mode;
+  const grid = listMode === 'grid';
+  const masonry = grid && theme.post_list.masonry;
 
   const postsQuery = useQuery({
     queryKey: ['public', 'posts', { page, page_size: pageSize }],
-    queryFn: () => blogApi.posts({ page, page_size: pageSize }),
+    queryFn: () => fetchPosts({ page, page_size: pageSize }),
   });
 
   const changePage = (next: number) => {
@@ -42,7 +44,7 @@ export default function HomePage() {
       )}
       {!!postsQuery.data?.items.length && (
         <>
-          <div className={`ff-post-list${grid ? ' is-grid' : ''}`}>
+          <div className={`ff-post-list${grid ? ' is-grid' : ''}${masonry ? ' is-masonry' : ''}`}>
             {postsQuery.data.items.map((post) => (
               <FireflyPostCard key={post.id} post={post} />
             ))}

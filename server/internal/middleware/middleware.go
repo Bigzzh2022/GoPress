@@ -102,13 +102,10 @@ type Session struct {
 
 type SessionLookup func(token string) (Session, error)
 
-// Auth 校验 Bearer Token；SSE 场景允许通过 query 参数传递（EventSource 无法设置请求头）。
+// Auth 校验 Authorization: Bearer <token>；令牌只经请求头传递，不接受 URL 参数。
 func Auth(lookup SessionLookup) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token := bearerToken(c.GetHeader("Authorization"))
-		if token == "" && strings.HasSuffix(c.Request.URL.Path, "/logs") {
-			token = c.Query("token")
-		}
 		if token == "" {
 			response.Unauthorized(c, "未认证或令牌已过期")
 			return

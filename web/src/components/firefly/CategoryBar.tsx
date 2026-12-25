@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { blogApi } from '../../api/blog';
+import { fetchCategories } from '../../lib/api';
 
 export function CategoryBar() {
   const [searchParams] = useSearchParams();
   const active = searchParams.get('category') || '';
+  const isActive = (name: string, slug: string) => active === name || active === slug;
   const categoriesQuery = useQuery({
     queryKey: ['public', 'categories'],
-    queryFn: blogApi.categories,
+    queryFn: fetchCategories,
   });
   const categories = categoriesQuery.data || [];
   if (!categories.length) return null;
@@ -21,8 +22,8 @@ export function CategoryBar() {
         <Link
           key={category.id}
           className="ff-category-pill"
-          to={`/posts?category=${encodeURIComponent(category.slug)}`}
-          aria-current={active === category.slug}
+          to={`/posts?category=${encodeURIComponent(category.name)}`}
+          aria-current={isActive(category.name, category.slug)}
         >
           {category.name}
           <small>{category.post_count}</small>

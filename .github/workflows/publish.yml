@@ -30,6 +30,9 @@ jobs:
           - name: web
             context: .
             dockerfile: deploy/frontend.Dockerfile
+          - name: updater
+            context: .
+            dockerfile: deploy/updater.Dockerfile
     steps:
       - uses: actions/checkout@v4
 

@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
-import { blogApi } from '../../api/blog';
-import { getErrorMessage } from '../../api/client';
+import { fetchCategories, fetchPosts, fetchTags } from '../../lib/api';
+import { getErrorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../app/hooks';
 import { FfPagination } from '../../components/firefly/Pagination';
 import { FireflyPostCard } from '../../components/firefly/PostCard';
@@ -22,15 +22,19 @@ export default function PostsPage() {
   const { theme } = useSiteConfig();
   const isMobile = useMediaQuery('(max-width: 767px)');
   const pageSize = theme.posts_per_page;
-  const grid = isMobile || theme.post_list.mode === 'grid';
+  const listMode = isMobile ? (theme.post_list.mobile_mode || theme.post_list.mode) : theme.post_list.mode;
+  const grid = listMode === 'grid';
+  const masonry = grid && theme.post_list.masonry;
+  const searchEnabled = theme.features.search;
+  const effectiveKeyword = searchEnabled ? keyword : '';
 
   useEffect(() => setSearchInput(keyword), [keyword]);
 
-  const categoriesQuery = useQuery({ queryKey: ['public', 'categories'], queryFn: blogApi.categories });
-  const tagsQuery = useQuery({ queryKey: ['public', 'tags'], queryFn: blogApi.tags });
+  const categoriesQuery = useQuery({ queryKey: ['public', 'categories'], queryFn: fetchCategories });
+  const tagsQuery = useQuery({ queryKey: ['public', 'tags'], queryFn: fetchTags });
   const postsQuery = useQuery({
-    queryKey: ['public', 'posts', { page, page_size: pageSize, keyword, category, tag }],
-    queryFn: () => blogApi.posts({ page, page_size: pageSize, keyword, category, tag }),
+    queryKey: ['public', 'posts', { page, page_size: pageSize, keyword: effectiveKeyword, category, tag }],
+    queryFn: () => fetchPosts({ page, page_size: pageSize, keyword: effectiveKeyword, category, tag }),
   });
 
   const updateFilters = (changes: Record<string, string>) => {
@@ -53,9 +57,9 @@ export default function PostsPage() {
     setSearchParams({});
   };
 
-  const activeCategory = categoriesQuery.data?.find((item) => item.slug === category);
-  const activeTag = tagsQuery.data?.find((item) => item.slug === tag);
-  const hasFilters = !!(keyword || category || tag);
+  const activeCategory = categoriesQuery.data?.find((item) => item.name === category || item.slug === category);
+  const activeTag = tagsQuery.data?.find((item) => item.name === tag || item.slug === tag);
+  const hasFilters = !!(effectiveKeyword || category || tag);
 
   return (
     <>
@@ -69,6 +73,7 @@ export default function PostsPage() {
       </header>
 
       <section className="ff-card ff-search-page" aria-label="文章筛选">
+        {searchEnabled && (
         <form className="ff-search-form" onSubmit={submitSearch} role="search">
           <label className="ff-sr-only" htmlFor="ff-post-search">搜索文章</label>
           <input
@@ -89,8 +94,9 @@ export default function PostsPage() {
             </button>
           )}
         </form>
+        )}
 
-        <div className="ff-widget-tags" style={{ marginTop: '0.9rem' }}>
+        <div className="ff-widget-tags" style={{ marginTop: searchEnabled ? '0.9rem' : 0 }}>
           <button
             type="button"
             className="ff-category-pill"
@@ -104,8 +110,8 @@ export default function PostsPage() {
               key={item.id}
               type="button"
               className="ff-category-pill"
-              onClick={() => updateFilters({ category: category === item.slug ? '' : item.slug })}
-              aria-pressed={category === item.slug}
+              onClick={() => updateFilters({ category: (category === item.name || category === item.slug) ? '' : item.name })}
+              aria-pressed={category === item.name || category === item.slug}
             >
               {item.name}
               <small>{item.post_count}</small>
@@ -120,8 +126,8 @@ export default function PostsPage() {
                 key={item.id}
                 type="button"
                 className={`ff-tag${tag === item.slug ? '' : ' is-soft'}`}
-                onClick={() => updateFilters({ tag: tag === item.slug ? '' : item.slug })}
-                aria-pressed={tag === item.slug}
+                onClick={() => updateFilters({ tag: (tag === item.name || tag === item.slug) ? '' : item.name })}
+                aria-pressed={tag === item.name || tag === item.slug}
               >
                 #{item.name}
               </button>
@@ -139,7 +145,7 @@ export default function PostsPage() {
       )}
       {!!postsQuery.data?.items.length && (
         <>
-          <div className={`ff-post-list${grid ? ' is-grid' : ''}`}>
+          <div className={`ff-post-list${grid ? ' is-grid' : ''}${masonry ? ' is-masonry' : ''}`}>
             {postsQuery.data.items.map((post) => (
               <FireflyPostCard key={post.id} post={post} />
             ))}

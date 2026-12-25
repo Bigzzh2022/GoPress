@@ -28,6 +28,7 @@ web/coverage/
 
 # Local planning artifacts
 .trae/
+.workbuddy/
 
 # Firefly Go 服务运行时数据
 server/data/

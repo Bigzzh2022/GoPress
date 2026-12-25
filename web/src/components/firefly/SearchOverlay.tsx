@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
-import { blogApi } from '../../api/blog';
+import { fetchPosts } from '../../lib/api';
 import { formatDate } from '../../utils/firefly';
 import { FfIcon } from './Icon';
 
@@ -42,7 +42,7 @@ export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () =>
 
   const resultsQuery = useQuery({
     queryKey: ['public', 'search-overlay', debounced],
-    queryFn: () => blogApi.posts({ page: 1, page_size: 8, keyword: debounced }),
+    queryFn: () => fetchPosts({ page: 1, page_size: 8, keyword: debounced }),
     enabled: open && debounced.length > 0,
     staleTime: 30 * 1000,
   });

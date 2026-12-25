@@ -4,6 +4,7 @@ export interface PageMeta {
   image?: string;
   url?: string;
   type?: string;
+  keywords?: string;
 }
 
 function absoluteURL(value?: string | null) {
@@ -39,6 +40,7 @@ export function applyPageMeta(meta: PageMeta) {
   const url = absoluteURL(meta.url || window.location.href);
 
   setMeta('name', 'description', description);
+  setMeta('name', 'keywords', meta.keywords || '');
   setMeta('property', 'og:title', title);
   setMeta('property', 'og:description', description);
   setMeta('property', 'og:type', meta.type || 'website');

@@ -1,15 +1,15 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { blogApi } from '../../api/blog';
-import { getErrorMessage } from '../../api/client';
+import { fetchTags } from '../../lib/api';
+import { getErrorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../app/hooks';
 import { FfIcon } from '../../components/firefly/Icon';
 import { FfError, FfLoading } from '../../components/firefly/States';
 
 export default function TagsPage() {
   useDocumentTitle('标签');
-  const tagsQuery = useQuery({ queryKey: ['public', 'tags'], queryFn: blogApi.tags });
+  const tagsQuery = useQuery({ queryKey: ['public', 'tags'], queryFn: fetchTags });
   const tags = tagsQuery.data || [];
   const topTags = useMemo(
     () => [...tags].sort((a, b) => b.post_count - a.post_count).slice(0, 10),
@@ -34,8 +34,8 @@ export default function TagsPage() {
           {tags.map((tag) => (
             <Link
               key={tag.id}
-              className="ff-tag is-soft"
-              to={`/posts?tag=${encodeURIComponent(tag.slug)}`}
+              className="ff-tag"
+              to={`/posts?tag=${encodeURIComponent(tag.name)}`}
             >
               <span>{tag.name}</span>
               <span className="ff-tag-count">{tag.post_count}</span>
@@ -51,7 +51,7 @@ export default function TagsPage() {
             <Link
               key={tag.id}
               className="ff-top-tag"
-              to={`/posts?tag=${encodeURIComponent(tag.slug)}`}
+              to={`/posts?tag=${encodeURIComponent(tag.name)}`}
             >
               <span className="ff-top-tag-rank">{index + 1}</span>
               <div className="ff-top-tag-body">
@@ -72,7 +72,7 @@ export default function TagsPage() {
         <div className="ff-feedback">
           <FfIcon name="tag" size={34} />
           <h2>还没有标签</h2>
-          <p>在后台为文章添加标签后，这里会自动展示。</p>
+          <p>在后台「标签管理」创建标签并关联文章后，这里会自动展示。</p>
         </div>
       )}
     </>

@@ -1,18 +1,24 @@
 /**
  * Firefly 主题默认配置。
  *
- * 运行时真正的配置来自后台「站点设置」接口返回的 theme 字段；
+ * 运行时真正的配置来自后台「站点设置」接口返回的配置模块；
  * 这里的 defaultThemeConfig 仅作为接口不可用或旧版本数据缺失时的兜底，
  * 以及后台表单的初始值。组件不要直接读取本文件，统一使用
  * useSiteConfig()/SiteConfigProvider。
  */
 
 import type { ThemeConfig } from '../types';
+import {
+  createDefaultWidget,
+  defaultDisplayPanelConfig,
+  defaultExtraThemeModules,
+  defaultImmersiveReading,
+} from '../lib/module-mappers';
 
 export const defaultSiteName = 'GoPress';
 export const defaultSiteTagline = 'CODE & CURIOSITY';
 export const defaultSiteDescription =
-  '基于 Go、React 与 MySQL 的现代全栈博客，记录代码、系统与工程实践。';
+  '基于 Go、React 与 SQLite 的现代全栈博客，记录代码、系统与工程实践。';
 
 export const defaultThemeConfig: ThemeConfig = {
   theme_hue: 165,
@@ -26,6 +32,8 @@ export const defaultThemeConfig: ThemeConfig = {
   posts_per_page: 8,
   post_list: {
     mode: 'list',
+    mobile_mode: '',
+    cover_position: 'right',
     description_lines: 2,
     show_cover: true,
     show_published: true,
@@ -35,6 +43,14 @@ export const defaultThemeConfig: ThemeConfig = {
     show_stats: true,
     show_words: true,
     show_reading_time: true,
+    meta_show_words: false,
+    stats_show_published: false,
+    show_stats_icons: true,
+    tags_position: 'meta',
+    tags_bottom_style: 'chip',
+    masonry: false,
+    column_width: 320,
+    cover_full_width: false,
   },
   category_bar: true,
   fold_article: true,
@@ -48,7 +64,7 @@ export const defaultThemeConfig: ThemeConfig = {
   comments_review: false,
   about_content: `## 关于这个站点
 
-这是一个使用 Go、React 与 MySQL 构建的全栈博客。公开阅读站点采用 Firefly 主题的视觉语言：横幅壁纸、玻璃拟态导航栏、个人资料侧栏、卡片式文章列表，以及覆盖归档、分类、标签和搜索的完整阅读路径。
+这是一个使用 Go、React 与 SQLite 构建的全栈博客。公开阅读站点采用 Firefly 主题的视觉语言：横幅壁纸、玻璃拟态导航栏、个人资料侧栏、卡片式文章列表，以及覆盖归档、分类、标签和搜索的阅读路径。
 
 ## 我在做什么
 
@@ -67,9 +83,33 @@ export const defaultThemeConfig: ThemeConfig = {
       icon: 'article',
       external: false,
       children: [
-        { name: '归档', url: '/archive', icon: 'archive', external: false },
-        { name: '分类', url: '/categories', icon: 'folder', external: false },
-        { name: '标签', url: '/tags', icon: 'tag', external: false },
+        { name: '归档', url: '/archive', icon: 'archive', external: false, pageKey: 'archive' },
+        { name: '分类', url: '/categories', icon: 'folder', external: false, pageKey: 'categories' },
+        { name: '标签', url: '/tags', icon: 'tag', external: false, pageKey: 'tags' },
+        { name: '系列', url: '/series', icon: 'list', external: false, pageKey: 'series' },
+      ],
+    },
+    {
+      name: '社交',
+      url: '#',
+      icon: 'link',
+      external: false,
+      children: [
+        { name: '友链', url: '/friends', icon: 'link', external: false, pageKey: 'friends' },
+        { name: '留言板', url: '/guestbook', icon: 'message', external: false, pageKey: 'guestbook' },
+        { name: '打赏', url: '/sponsor', icon: 'heart', external: false, pageKey: 'sponsor' },
+      ],
+    },
+    {
+      name: '我的',
+      url: '#',
+      icon: 'user',
+      external: false,
+      children: [
+        { name: '相册', url: '/gallery', icon: 'image', external: false, pageKey: 'gallery' },
+        { name: '动态', url: '/dynamic', icon: 'clock', external: false, pageKey: 'dynamic' },
+        { name: '番组计划', url: '/bangumi', icon: 'tv', external: false, pageKey: 'bangumi' },
+        { name: '书签导航', url: '/booknav', icon: 'bookmark', external: false, pageKey: 'booknav' },
       ],
     },
     {
@@ -78,14 +118,15 @@ export const defaultThemeConfig: ThemeConfig = {
       icon: 'info',
       external: false,
       children: [
-        { name: '关于我', url: '/about', icon: 'info', external: false },
+        { name: '关于我', url: '/about', icon: 'info', external: false, pageKey: 'about' },
+        { name: '项目', url: '/projects', icon: 'code', external: false, pageKey: 'projects' },
         { name: '全部文章', url: '/posts', icon: 'article', external: false },
       ],
     },
   ],
   social_links: [
     { name: 'Email', icon: 'mail', url: 'mailto:', show_name: false },
-    { name: 'RSS', icon: 'rss', url: '/archive', show_name: false },
+    { name: 'RSS', icon: 'rss', url: '/rss', show_name: false },
   ],
   banner: {
     enable: true,
@@ -110,13 +151,49 @@ export const defaultThemeConfig: ThemeConfig = {
     title: '',
     subtitles: ['记录代码、系统与工程实践', '保持好奇，持续构建', '把经验写下来，让时间检验'],
     typewriter: true,
-    interval: 6000,
-    transition: 'zoom',
+    interval: 5000,
+    transition: 'fade',
+    player_enable: false,
+    player_url: [],
+    player_mode: 'order',
+    home_text_enable: true,
+    title_size: '3.8rem',
+    subtitle_size: '1.5rem',
+    typewriter_speed: 100,
+    typewriter_delete_speed: 50,
+    typewriter_pause_time: 2000,
+    links_enable: true,
+    links: [
+      { name: 'Email', icon: 'mail', url: 'mailto:', show_name: false },
+      { name: 'RSS', icon: 'rss', url: '/rss', show_name: false },
+    ],
+    carousel_enable: false,
+    position: '0% 20%',
+    post_info_mode: 'description',
+    navbar_transparent_mode: 'semi',
+    navbar_blur: 6,
+    fullscreen_layout: 'classic',
+    fullscreen_position: 'center',
+    fullscreen_transparent_mode: 'semifull',
+    fullscreen_blur: 6,
+    blur_ramp_desktop: true,
+    blur_ramp_mobile: true,
+    waves_desktop: true,
+    waves_mobile: true,
+    gradient_desktop: true,
+    gradient_mobile: true,
+    gradient_height: '15vh',
+    overlay_z_index: -1,
+    overlay_opacity: 0.8,
+    overlay_blur: 10,
+    overlay_card_opacity: 0.5,
   },
   announcement: {
     enable: false,
     title: '',
     content: '',
+    icon: '',
+    type: '',
     closable: true,
     link_enabled: false,
     link_text: '了解更多',
@@ -125,21 +202,78 @@ export const defaultThemeConfig: ThemeConfig = {
   },
   sidebar: {
     left: [
-      { type: 'profile', enable: true, collapse_threshold: 0, hide_on_post_page: false },
-      { type: 'announcement', enable: true, collapse_threshold: 0, hide_on_post_page: false },
-      { type: 'categories', enable: true, collapse_threshold: 5, hide_on_post_page: false },
-      { type: 'tags', enable: true, collapse_threshold: 10, hide_on_post_page: false },
+      { ...createDefaultWidget('profile'), position: 'top' },
+      { ...createDefaultWidget('announcement'), position: 'top' },
+      createDefaultWidget('categories'),
+      createDefaultWidget('tags'),
     ],
     right: [
-      { type: 'stats', enable: true, collapse_threshold: 0, hide_on_post_page: false },
-      { type: 'site_info', enable: true, collapse_threshold: 0, hide_on_post_page: false },
+      { ...createDefaultWidget('stats'), position: 'top' },
+      { ...createDefaultWidget('site_info'), position: 'top' },
     ],
     mobile: [
-      { type: 'profile', enable: true, collapse_threshold: 0, hide_on_post_page: false },
-      { type: 'announcement', enable: true, collapse_threshold: 0, hide_on_post_page: false },
-      { type: 'categories', enable: true, collapse_threshold: 5, hide_on_post_page: false },
-      { type: 'tags', enable: true, collapse_threshold: 10, hide_on_post_page: false },
-      { type: 'stats', enable: true, collapse_threshold: 0, hide_on_post_page: false },
+      createDefaultWidget('profile'),
+      createDefaultWidget('announcement'),
+      createDefaultWidget('categories'),
+      createDefaultWidget('tags'),
+      createDefaultWidget('stats'),
     ],
   },
+  features: {
+    search: true,
+    archive: true,
+    categories: true,
+    tags: true,
+    about: true,
+    toc: true,
+    friends: true,
+    sponsor: true,
+    guestbook: true,
+    bangumi: true,
+    vndb: true,
+    gallery: true,
+    bilibili: true,
+    dynamic: true,
+    booknav: true,
+    mal: true,
+    projects: true,
+    series: true,
+  },
+  license: {
+    enable: true,
+    name: 'CC BY-NC-SA 4.0',
+    url: 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+  },
+  site_url: '',
+  site_lang: 'zh-CN',
+  site_keywords: [],
+  timezone: 'Asia/Shanghai',
+  favicons: [],
+  page_width: 100,
+  card_border: true,
+  card_follow_theme: false,
+  category_style: 'rectangle',
+  tag_style: 'pill',
+  navbar_logo_dark: '',
+  navbar_logo_type: 'image',
+  navbar_logo_alt: '',
+  navbar_width_full: false,
+  navbar_menu_align: 'center',
+  navbar_follow_theme: false,
+  navbar_mode: 'dynamic',
+  tablet_sidebar: 'left',
+  no_sidebar_content_width: 0,
+  footer_html: '',
+  guestbook_content: '',
+  callout_theme: 'github',
+  python_admonitions: false,
+  show_last_modified: true,
+  outdated_threshold: 30,
+  random_posts: true,
+  generate_og_images: false,
+  feed_content_mode: 'full',
+  no_referrer_domains: ['*.myanimelist.net', '*.hdslb.com'],
+  display_panel: defaultDisplayPanelConfig(),
+  immersive_reading: defaultImmersiveReading(),
+  ...defaultExtraThemeModules(),
 };

@@ -3,8 +3,8 @@ import { Button, Form, Input } from 'antd';
 import { ArrowRightOutlined, LockOutlined, UserOutlined, CheckCircleFilled } from '@ant-design/icons';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { authApi } from '../../api/auth';
-import { getErrorMessage } from '../../api/client';
+import { login as loginRequest } from '../../lib/admin';
+import { getErrorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../app/hooks';
 import { useAuthStore } from '../../stores/authStore';
 
@@ -12,22 +12,22 @@ interface LoginValues { username: string; password: string }
 
 export default function LoginPage() {
   useDocumentTitle('后台登录');
-  const { accessToken, setAuth } = useAuthStore();
+  const { token, setAuth } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
   const [form] = Form.useForm<LoginValues>();
   const [error, setError] = useState('');
   const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/admin';
   const login = useMutation({
-    mutationFn: ({ username, password }: LoginValues) => authApi.login(username, password),
-    onSuccess: ({ access_token, user }) => {
-      setAuth(access_token, user);
+    mutationFn: ({ username, password }: LoginValues) => loginRequest(username, password),
+    onSuccess: ({ token: nextToken, username: nextUser }) => {
+      setAuth(nextToken, nextUser);
       navigate(from, { replace: true });
     },
     onError: (reason) => setError(getErrorMessage(reason, '登录失败，请检查用户名和密码。')),
   });
 
-  if (accessToken) return <Navigate to="/admin" replace />;
+  if (token) return <Navigate to="/admin" replace />;
   return (
     <main className="login-page">
       <section className="login-story">

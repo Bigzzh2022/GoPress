@@ -19,9 +19,62 @@ type friendInput struct {
 	Tags        []string `json:"tags"`
 	Weight      int      `json:"weight"`
 	Enabled     *bool    `json:"enabled"`
+	// Firefly 文档字段别名：title / imgurl / desc / siteurl
+	Title   string `json:"title"`
+	Imgurl  string `json:"imgurl"`
+	Desc    string `json:"desc"`
+	Siteurl string `json:"siteurl"`
+}
+
+func (input *friendInput) normalize() {
+	if strings.TrimSpace(input.Name) == "" && input.Title != "" {
+		input.Name = input.Title
+	}
+	if strings.TrimSpace(input.URL) == "" && input.Siteurl != "" {
+		input.URL = input.Siteurl
+	}
+	if strings.TrimSpace(input.Avatar) == "" && input.Imgurl != "" {
+		input.Avatar = input.Imgurl
+	}
+	if input.Description == "" && input.Desc != "" {
+		input.Description = input.Desc
+	}
+	input.Name = strings.TrimSpace(input.Name)
+	input.URL = strings.TrimSpace(input.URL)
+	input.Avatar = strings.TrimSpace(input.Avatar)
+}
+
+func validFriendInput(input friendInput) string {
+	if input.Name == "" || input.URL == "" {
+		return "name 与 url 不能为空"
+	}
+	if len([]rune(input.Name)) > 100 || len([]rune(input.Description)) > 500 {
+		return "友链名称不能超过 100 字，描述不能超过 500 字"
+	}
+	if !validLinkURL(input.URL, false) || strings.HasPrefix(input.URL, "mailto:") || input.URL == "#" {
+		return "友链地址必须是有效的 http(s) 链接或站内路径"
+	}
+	if !validImageURL(input.Avatar, true) {
+		return "友链头像地址格式不正确"
+	}
+	return ""
 }
 
 func (s *Server) listFriends(c *gin.Context) {
+	s.listFriendsInternal(c, false)
+}
+
+func (s *Server) adminListFriends(c *gin.Context) {
+	s.listFriendsInternal(c, true)
+}
+
+func (s *Server) listFriendsInternal(c *gin.Context, admin bool) {
+	if !admin && !s.featureEnabled("friends") {
+		response.NotFound(c, "友链页面已在站点设置中关闭")
+		return
+	}
+	_, hasSession := c.Get("session")
+	includeDisabled := admin || (c.Query("includeDisabled") == "true" && hasSession)
 	rows, err := s.db.DB.Query(`SELECT id, name, url, avatar, description, tags, weight, enabled FROM friends`)
 	if err != nil {
 		s.log.Error("list friends", "error", err)
@@ -42,7 +95,7 @@ func (s *Server) listFriends(c *gin.Context) {
 		if filter := c.Query("tag"); filter != "" && !containsFold(tagList, filter) {
 			continue
 		}
-		if enabled == 0 && c.Query("includeDisabled") != "true" {
+		if enabled == 0 && !includeDisabled {
 			continue
 		}
 		items = append(items, gin.H{
@@ -50,14 +103,25 @@ func (s *Server) listFriends(c *gin.Context) {
 			"description": description, "tags": tagList, "weight": weight, "enabled": enabled == 1,
 		})
 	}
-	sortFriends(items, c.Query("sort"))
+	randomize := c.Query("sort") == "random"
+	if !admin {
+		if cfg, err := s.effectiveConfig("friends"); err == nil && boolValue(cfg, "randomizeSort") {
+			randomize = true
+		}
+	}
+	sortFriends(items, map[bool]string{true: "random", false: ""}[randomize])
 	response.OK(c, items)
 }
 
 func (s *Server) createFriend(c *gin.Context) {
 	var input friendInput
-	if err := c.ShouldBindJSON(&input); err != nil || strings.TrimSpace(input.Name) == "" || strings.TrimSpace(input.URL) == "" {
-		response.BadRequest(c, "name 与 url 不能为空")
+	if err := c.ShouldBindJSON(&input); err != nil {
+		response.BadRequest(c, "请求参数校验失败")
+		return
+	}
+	input.normalize()
+	if message := validFriendInput(input); message != "" {
+		response.BadRequest(c, message)
 		return
 	}
 	if input.ID == "" {
@@ -82,6 +146,11 @@ func (s *Server) updateFriend(c *gin.Context) {
 	var input friendInput
 	if err := c.ShouldBindJSON(&input); err != nil {
 		response.BadRequest(c, "请求参数校验失败")
+		return
+	}
+	input.normalize()
+	if message := validFriendInput(input); message != "" {
+		response.BadRequest(c, message)
 		return
 	}
 	enabled := true

@@ -1,8 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
-import { blogApi } from '../../api/blog';
-import { getErrorMessage } from '../../api/client';
+import { fetchPosts } from '../../lib/api';
+import { getErrorMessage } from '../../lib/errors';
 import { useDocumentTitle } from '../../app/hooks';
 import { FfIcon } from '../../components/firefly/Icon';
 import { FfPagination } from '../../components/firefly/Pagination';
@@ -33,7 +33,7 @@ export default function SearchPage() {
 
   const postsQuery = useQuery({
     queryKey: ['public', 'search-page', query, page, pageSize],
-    queryFn: () => blogApi.posts({ page, page_size: pageSize, keyword: query }),
+    queryFn: () => fetchPosts({ page, page_size: pageSize, keyword: query }),
     enabled: !!query,
   });
 

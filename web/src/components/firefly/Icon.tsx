@@ -4,31 +4,62 @@ import {
   ArrowRight,
   ArrowUp,
   Atom,
+  Bell,
+  Bookmark,
+  BookOpen,
   CalendarDays,
+  Check,
+  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Code2,
+  Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   FileText,
+  Film,
   FolderOpen,
+  Gamepad2,
   Github,
+  Grid3X3,
   Hash,
+  Heart,
   Home,
+  Image as ImageIcon,
   Info,
+  Layers,
   Link2,
   List,
+  Lock,
   Mail,
   MapPin,
+  Menu,
   MessageSquare,
+  Monitor,
   Moon,
+  Music,
+  Palette,
+  Pause,
   PencilLine,
+  Play,
   Rss,
   Search,
+  Settings,
   Share2,
+  SkipBack,
+  SkipForward,
+  Sparkles,
+  Star,
   Sun,
   Tag,
+  Tv,
+  Unlock,
   UserRound,
+  Volume2,
+  Wallet,
   X,
 } from 'lucide-react';
 import type { LucideIcon, LucideProps } from 'lucide-react';
@@ -65,12 +96,71 @@ const iconMap = {
   pin: MapPin,
   edit: PencilLine,
   close: X,
+  heart: Heart,
+  image: ImageIcon,
+  tv: Tv,
+  gamepad: Gamepad2,
+  bookmark: Bookmark,
+  code: Code2,
+  music: Music,
+  film: Film,
+  book: BookOpen,
+  star: Star,
+  settings: Settings,
+  palette: Palette,
+  sparkles: Sparkles,
+  layers: Layers,
+  grid: Grid3X3,
+  play: Play,
+  pause: Pause,
+  prev: SkipBack,
+  next: SkipForward,
+  volume: Volume2,
+  lock: Lock,
+  unlock: Unlock,
+  eye: Eye,
+  eyeOff: EyeOff,
+  check: Check,
+  checkCircle: CheckCircle2,
+  download: Download,
+  bell: Bell,
+  menu: Menu,
+  monitor: Monitor,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof iconMap;
 
-export function FfIcon({ name, ...props }: { name: IconName } & LucideProps) {
-  // 后台可以自由填写图标名，未知名称回退到通用链接图标而不是崩溃。
-  const Component = iconMap[name] ?? Link2;
+// 常见 Iconify 命名空间图标关键词 → lucide 图标映射。
+const keywordIcons: [string, LucideIcon][] = [
+  ['github', Github], ['bilibili', Tv], ['twitter', Share2], ['qq', MessageSquare], ['wechat', MessageSquare],
+  ['alipay', Wallet], ['kofi', Heart], ['paypal', Wallet],
+  ['envelope', Mail], ['mail', Mail], ['email', Mail], ['rss', Rss], ['atom', Atom],
+  ['home', Home], ['house', Home], ['archive', Archive], ['folder', FolderOpen], ['tag', Tag],
+  ['code', Code2], ['terminal', Code2], ['git', Github], ['menu-book', BookOpen], ['book', BookOpen],
+  ['heart', Heart], ['favorite', Heart], ['sponsor', Heart], ['coffee', Heart],
+  ['music', Music], ['headphones', Music], ['film', Film], ['movie', Film], ['tv', Tv], ['anime', Tv],
+  ['gamepad', Gamepad2], ['controller', Gamepad2], ['bookmark', Bookmark], ['link', Link2], ['chain', Link2],
+  ['user', UserRound], ['person', UserRound], ['account', UserRound], ['info', Info], ['about', Info],
+  ['calendar', CalendarDays], ['date', CalendarDays], ['clock', Clock3], ['time', Clock3],
+  ['image', ImageIcon], ['photo', ImageIcon], ['picture', ImageIcon], ['gallery', ImageIcon],
+  ['map-pin', MapPin], ['location', MapPin], ['pin', MapPin], ['message', MessageSquare], ['comment', MessageSquare],
+  ['star', Star], ['sparkles', Sparkles], ['fire', Sparkles], ['flame', Sparkles], ['layers', Layers],
+  ['settings', Settings], ['gear', Settings], ['palette', Palette], ['search', Search], ['lock', Lock],
+];
+
+function resolveIcon(name: string): LucideIcon {
+  if (iconMap[name as IconName]) return iconMap[name as IconName];
+  const lower = (name || '').toLowerCase().trim();
+  if (!lower) return Link2;
+  if (iconMap[lower as IconName]) return iconMap[lower as IconName];
+  for (const [kw, icon] of keywordIcons) {
+    if (lower.includes(kw)) return icon;
+  }
+  return Link2;
+}
+
+export function FfIcon({ name, ...props }: { name: string } & LucideProps) {
+  // 支持短图标名（home/github）以及 Iconify 格式（fa7-brands:github / mdi:rss / material-symbols:*）。
+  const Component = resolveIcon(name);
   return <Component aria-hidden="true" {...props} />;
 }

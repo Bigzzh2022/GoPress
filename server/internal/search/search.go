@@ -13,7 +13,6 @@ import (
 	"github.com/blevesearch/bleve/v2/analysis/token/lowercase"
 	"github.com/blevesearch/bleve/v2/mapping"
 	"github.com/blevesearch/bleve/v2/registry"
-	"github.com/yanyiwu/gojieba"
 )
 
 const (
@@ -21,20 +20,10 @@ const (
 	tokenizerName = "jieba"
 )
 
-var (
-	jiebaOnce sync.Once
-	jieba     *gojieba.Jieba
-)
+type textTokenizer struct{}
 
-func segmenter() *gojieba.Jieba {
-	jiebaOnce.Do(func() { jieba = gojieba.NewJieba() })
-	return jieba
-}
-
-type jiebaTokenizer struct{}
-
-func (jiebaTokenizer) Tokenize(input []byte) analysis.TokenStream {
-	words := segmenter().Cut(string(input), true)
+func (textTokenizer) Tokenize(input []byte) analysis.TokenStream {
+	words := segmentText(string(input))
 	stream := make(analysis.TokenStream, 0, len(words))
 	position := 1
 	offset := 0
@@ -59,7 +48,7 @@ func (jiebaTokenizer) Tokenize(input []byte) analysis.TokenStream {
 
 func init() {
 	registry.RegisterTokenizer(tokenizerName, func(config map[string]interface{}, cache *registry.Cache) (analysis.Tokenizer, error) {
-		return jiebaTokenizer{}, nil
+		return textTokenizer{}, nil
 	})
 	// 中文分词后再做小写归一，保证英文关键词大小写不敏感。
 	registry.RegisterAnalyzer(analyzerName, func(config map[string]interface{}, cache *registry.Cache) (analysis.Analyzer, error) {
